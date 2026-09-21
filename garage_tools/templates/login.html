@@ -5,10 +5,10 @@
 {% block content %}
 <section class="login-card">
   <div class="login-art">
-    <span class="brand-mark brand-mark-large">SM</span>
-    <p class="eyebrow">Summertown Metals</p>
-    <h1>Garage installation tools, rebuilt.</h1>
-    <p>Fast trip pricing, consistent installer invoices, and rates your team can manage without touching code.</p>
+    <div class="login-logo-panel"><img class="login-logo" src="{{ url_for('static', filename='summertown-metals-logo.svg') }}" alt="Summertown Metals"></div>
+    <p class="eyebrow">Internal operations portal</p>
+    <h1>Garage door pricing, done the right way.</h1>
+    <p>Fast trip pricing, consistent installer invoices, and business rules your team can manage in one place.</p>
   </div>
   <form class="login-form" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -20,4 +20,3 @@
   </form>
 </section>
 {% endblock %}
-

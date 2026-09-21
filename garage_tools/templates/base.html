@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Summertown Garage Tools{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% if current_user.is_authenticated %}
+  <header class="topbar no-print">
+    <a class="brand" href="{{ url_for('main.calculator') }}">
+      <span class="brand-mark">SM</span>
+      <span><strong>Garage Tools</strong><small>Summertown Metals</small></span>
+    </a>
+    <nav>
+      <a class="{{ 'active' if request.endpoint == 'main.calculator' else '' }}" href="{{ url_for('main.calculator') }}">Calculator</a>
+      {% if current_user.is_admin %}<a class="{{ 'active' if request.endpoint == 'main.admin' else '' }}" href="{{ url_for('main.admin') }}">Admin</a>{% endif %}
+      <span class="user-chip">{{ current_user.username }}</span>
+      <form method="post" action="{{ url_for('main.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="link-button" type="submit">Sign out</button>
+      </form>
+    </nav>
+  </header>
+  {% endif %}
+
+  <main class="{% block main_class %}page-shell{% endblock %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack no-print">
+        {% for category, message in messages %}<div class="alert alert-{{ category }}">{{ message }}</div>{% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+

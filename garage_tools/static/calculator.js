@@ -1,0 +1,209 @@
+(() => {
+  "use strict";
+
+  const config = JSON.parse(document.getElementById("calculator-data").textContent);
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const form = document.getElementById("calculator-form");
+  const doorList = document.getElementById("door-list");
+  const alertBox = document.getElementById("form-alert");
+  const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  let lastPayload = null;
+  let lastResult = null;
+  let liveTimer = null;
+  let doorSequence = 0;
+
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
+  })[char]);
+
+  const selectOptions = (category) => (config.field_options[category] || [])
+    .map(item => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.value)}</option>`).join("");
+
+  const openerOptions = config.openers.map(item =>
+    `<option value="${item.id}">${escapeHtml(item.name)} · ${money.format(item.price)}</option>`
+  ).join("");
+
+  const flatRateOptions = config.flat_rates.map(item => `
+    <label class="choice-chip"><input type="checkbox" value="${item.id}"><span>${escapeHtml(item.name)} <small>${money.format(item.price)}</small></span></label>
+  `).join("");
+
+  function setAlert(message = "") {
+    alertBox.textContent = message;
+    alertBox.classList.toggle("hidden", !message);
+    if (message) alertBox.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function addDoor(defaults = {}) {
+    doorSequence += 1;
+    const card = document.createElement("article");
+    card.className = "door-card";
+    card.dataset.doorId = doorSequence;
+    card.innerHTML = `
+      <div class="door-card-heading"><div><span class="door-number"></span><strong>Garage door</strong></div><div><span class="door-line-total">Not calculated</span><button class="icon-button remove-door" type="button" aria-label="Remove door">×</button></div></div>
+      <div class="form-grid door-grid">
+        <label>Quantity<input class="door-quantity" type="number" min="1" step="1" value="${escapeHtml(defaults.quantity || 1)}" required></label>
+        <label>Width<input class="door-width" type="number" min="0.1" step="0.1" value="${escapeHtml(defaults.width || "")}" required><span class="field-hint">Feet</span></label>
+        <label>Height<input class="door-height" type="number" min="0.1" step="0.1" value="${escapeHtml(defaults.height || "")}" required><span class="field-hint">Feet</span></label>
+        <label class="span-2">Door style<select class="door-style">${selectOptions("door_style")}</select></label>
+        <label>Pricing type<select class="pricing-type"><option>Standard</option><option>Drum Door</option></select></label>
+        <label>Color<select class="door-color">${selectOptions("color")}</select></label>
+        <label>Insulation<select class="door-insulation">${selectOptions("insulation")}</select></label>
+        <label>Windows<select class="door-window">${selectOptions("window")}</select></label>
+        <label>Opener quantity<input class="opener-quantity" type="number" min="0" step="1" value="0"></label>
+        <label class="span-2">Opener<select class="opener-id"><option value="">None</option>${openerOptions}</select></label>
+        <fieldset class="span-all"><legend>Flat-rate add-ons</legend><div class="choice-row">${flatRateOptions || '<span class="muted">No active add-ons</span>'}</div></fieldset>
+      </div>`;
+    card.querySelector(".remove-door").addEventListener("click", () => {
+      if (doorList.children.length === 1) return;
+      card.remove();
+      renumberDoors();
+      scheduleLiveCalculate();
+    });
+    card.querySelectorAll("input, select").forEach(control => control.addEventListener("change", scheduleLiveCalculate));
+    doorList.appendChild(card);
+    renumberDoors();
+  }
+
+  function renumberDoors() {
+    [...doorList.children].forEach((card, index) => {
+      card.querySelector(".door-number").textContent = String(index + 1).padStart(2, "0");
+      card.querySelector(".remove-door").disabled = doorList.children.length === 1;
+    });
+  }
+
+  function doorPayload(card) {
+    return {
+      quantity: card.querySelector(".door-quantity").value,
+      width: card.querySelector(".door-width").value,
+      height: card.querySelector(".door-height").value,
+      door_style: card.querySelector(".door-style").value,
+      pricing_type: card.querySelector(".pricing-type").value,
+      color: card.querySelector(".door-color").value,
+      insulation: card.querySelector(".door-insulation").value,
+      window: card.querySelector(".door-window").value,
+      opener_quantity: card.querySelector(".opener-quantity").value || 0,
+      opener_id: card.querySelector(".opener-id").value ? Number(card.querySelector(".opener-id").value) : null,
+      flat_rate_ids: [...card.querySelectorAll('.choice-chip input:checked')].map(input => Number(input.value)),
+    };
+  }
+
+  function buildPayload() {
+    const location = document.getElementById("location-id");
+    return {
+      installer_id: Number(document.getElementById("installer-id").value),
+      miles: document.getElementById("miles").value,
+      doors: [...doorList.children].map(doorPayload),
+      job: {
+        date: document.getElementById("job-date").value,
+        location_id: Number(location.value),
+        location_name: location.selectedOptions[0]?.textContent || "",
+        customer_name: document.getElementById("customer-name").value.trim(),
+        invoice: document.getElementById("customer-invoice").value.trim(),
+        phone: document.getElementById("customer-phone").value.trim(),
+        street: document.getElementById("customer-street").value.trim(),
+        city: document.getElementById("customer-city").value.trim(),
+        state: document.getElementById("customer-state").value.trim(),
+        zip_code: document.getElementById("customer-zip").value.trim(),
+        installer_name: document.getElementById("installer-id").selectedOptions[0]?.textContent || "",
+        helper_name: document.getElementById("helper-name").value.trim(),
+        job_type: document.getElementById("job-type").value,
+        return_day: document.getElementById("return-day").value,
+        truss_type: document.getElementById("truss-type").value,
+        door_placement: document.getElementById("door-placement").value,
+        building_height: document.getElementById("building-height").value,
+        notes: document.getElementById("notes").value.trim(),
+      }
+    };
+  }
+
+  async function calculate({ validate = true } = {}) {
+    if (validate && !form.reportValidity()) return null;
+    const payload = buildPayload();
+    try {
+      const response = await fetch("/api/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || "Calculation failed.");
+      lastPayload = payload;
+      lastResult = data.result;
+      renderResult(data.result);
+      setAlert();
+      return data.result;
+    } catch (error) {
+      document.getElementById("print-button").disabled = true;
+      if (validate) setAlert(error.message);
+      return null;
+    }
+  }
+
+  function renderResult(result) {
+    document.getElementById("grand-total").textContent = money.format(result.total);
+    document.getElementById("summary-miles").textContent = `${result.miles.toFixed(1)} mi`;
+    document.getElementById("summary-band").textContent = result.mileage_band;
+    document.getElementById("summary-sqft").textContent = `${result.actual_square_feet.toFixed(1)} sq. ft.`;
+    const minimumRow = document.getElementById("minimum-row");
+    minimumRow.classList.toggle("hidden", !result.minimum_adjustment);
+    document.getElementById("summary-minimum").textContent = money.format(result.minimum_adjustment);
+    const summary = document.getElementById("line-summary");
+    summary.innerHTML = "";
+    result.lines.forEach((line, index) => {
+      const row = document.createElement("div");
+      row.innerHTML = `<span>Door ${index + 1}<small>${line.square_feet.toFixed(1)} sq. ft. × ${money.format(line.rate)}</small></span><strong>${money.format(line.line_total)}</strong>`;
+      summary.appendChild(row);
+      doorList.children[index]?.querySelector(".door-line-total").replaceChildren(document.createTextNode(money.format(line.line_total)));
+    });
+    document.getElementById("print-button").disabled = false;
+  }
+
+  function scheduleLiveCalculate() {
+    window.clearTimeout(liveTimer);
+    liveTimer = window.setTimeout(() => {
+      const ready = document.getElementById("installer-id").value && document.getElementById("miles").value !== "" && [...doorList.querySelectorAll(".door-width,.door-height")].every(input => input.value);
+      if (ready) calculate({ validate: false });
+    }, 350);
+  }
+
+  async function calculateDistance() {
+    const button = document.getElementById("distance-button");
+    const status = document.getElementById("distance-status");
+    button.disabled = true;
+    status.textContent = "Calculating road mileage…";
+    const body = {
+      location_id: Number(document.getElementById("location-id").value),
+      street: document.getElementById("customer-street").value.trim(),
+      city: document.getElementById("customer-city").value.trim(),
+      state: document.getElementById("customer-state").value.trim(),
+      zip_code: document.getElementById("customer-zip").value.trim(),
+    };
+    try {
+      const response = await fetch("/api/distance", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || "Mileage lookup failed.");
+      document.getElementById("miles").value = data.miles.toFixed(1);
+      status.textContent = `${data.miles.toFixed(1)} one-way miles`;
+      scheduleLiveCalculate();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  document.getElementById("job-date").valueAsDate = new Date();
+  document.getElementById("add-door").addEventListener("click", () => addDoor());
+  document.getElementById("distance-button").addEventListener("click", calculateDistance);
+  document.getElementById("calculate-button").addEventListener("click", () => calculate());
+  document.getElementById("print-button").addEventListener("click", async () => {
+    const result = await calculate();
+    if (!result) return;
+    document.getElementById("print-payload").value = JSON.stringify(lastPayload);
+    document.getElementById("print-form").submit();
+  });
+  document.getElementById("reset-button").addEventListener("click", () => window.location.reload());
+  form.querySelectorAll("input, select, textarea").forEach(control => control.addEventListener("change", scheduleLiveCalculate));
+  addDoor();
+})();
+

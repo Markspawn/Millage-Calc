@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Administration · Summertown Garage Tools{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">Configuration</p><h1>Admin controls</h1><p>Rates and choices update the calculator immediately after saving.</p></div>
+  <a class="button button-secondary" href="{{ url_for('main.calculator') }}">Back to calculator</a>
+</div>
+
+<nav class="admin-jump no-print">
+  <a href="#installers">Installers</a><a href="#openers">Openers</a><a href="#flat-rates">Add-ons</a><a href="#locations">Locations</a><a href="#fields">Dropdowns</a><a href="#users">Users</a>
+</nav>
+
+<section class="panel admin-section" id="installers">
+  <div class="section-heading"><span class="section-number">01</span><div><h2>Installers and mileage rates</h2><p>Per-square-foot rates use one-way mileage. DD means Drum Door pricing.</p></div></div>
+  <div class="table-scroll">
+    <table class="admin-table rate-table">
+      <thead><tr><th>Installer</th><th>Min. sq. ft.</th><th>0–100</th><th>101–150</th><th>151–200</th><th>201+</th><th>DD 0–100</th><th>DD 101–150</th><th>DD 151–200</th><th>DD 201+</th><th>Active</th><th></th></tr></thead>
+      <tbody>
+      {% for item in installers %}
+        {% set form_id = 'installer-' ~ item.id %}
+        <tr>
+          <td><form id="{{ form_id }}" method="post" action="{{ url_for('main.save_installer') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}"></form><input form="{{ form_id }}" name="name" value="{{ item.name }}" required></td>
+          <td><input form="{{ form_id }}" name="minimum_sqft" type="number" min="0" step="0.01" value="{{ item.minimum_sqft }}"></td>
+          {% for field in ['standard_0_100','standard_101_150','standard_151_200','standard_201_plus','drum_0_100','drum_101_150','drum_151_200','drum_201_plus'] %}
+          <td><input form="{{ form_id }}" name="{{ field }}" type="number" min="0" step="0.01" value="{{ item|attr(field) }}" required></td>
+          {% endfor %}
+          <td><input form="{{ form_id }}" name="active" type="checkbox" {% if item.active %}checked{% endif %}></td><td><button form="{{ form_id }}" class="button button-small" type="submit">Save</button></td>
+        </tr>
+      {% endfor %}
+      <tr class="new-row">
+        <td><form id="installer-new" method="post" action="{{ url_for('main.save_installer') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form><input form="installer-new" name="name" placeholder="New installer" required></td><td><input form="installer-new" name="minimum_sqft" type="number" min="0" step="0.01" value="0"></td>
+        {% for field in ['standard_0_100','standard_101_150','standard_151_200','standard_201_plus','drum_0_100','drum_101_150','drum_151_200','drum_201_plus'] %}<td><input form="installer-new" name="{{ field }}" type="number" min="0" step="0.01" value="0" required></td>{% endfor %}
+        <td><input form="installer-new" name="active" type="checkbox" checked></td><td><button form="installer-new" class="button button-primary button-small" type="submit">Add</button></td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="admin-grid-2">
+  <section class="panel admin-section" id="openers">
+    <div class="section-heading compact"><span class="section-number">02</span><div><h2>Garage door openers</h2><p>Flat price per opener</p></div></div>
+    <div class="stacked-admin-list">
+      {% for item in openers %}<form class="admin-row" method="post" action="{{ url_for('main.save_opener') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}">
+        <input name="name" value="{{ item.name }}" aria-label="Name" required><input name="price" type="number" step="0.01" min="0" value="{{ item.price }}" aria-label="Price" required><input name="sort_order" type="number" value="{{ item.sort_order }}" aria-label="Sort order"><label class="check"><input name="active" type="checkbox" {% if item.active %}checked{% endif %}> Active</label><button class="button button-small">Save</button>
+      </form>{% endfor %}
+      <form class="admin-row new-row" method="post" action="{{ url_for('main.save_opener') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="name" placeholder="New opener" required><input name="price" type="number" step="0.01" min="0" placeholder="Price" required><input name="sort_order" type="number" value="0"><label class="check"><input name="active" type="checkbox" checked> Active</label><button class="button button-primary button-small">Add</button></form>
+    </div>
+  </section>
+
+  <section class="panel admin-section" id="flat-rates">
+    <div class="section-heading compact"><span class="section-number">03</span><div><h2>Flat-rate add-ons</h2><p>Special installation charges</p></div></div>
+    <div class="stacked-admin-list">
+      {% for item in flat_rates %}<form class="admin-row" method="post" action="{{ url_for('main.save_flat_rate') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}">
+        <input name="name" value="{{ item.name }}" required><input name="price" type="number" step="0.01" min="0" value="{{ item.price }}" required><input name="sort_order" type="number" value="{{ item.sort_order }}"><label class="check"><input name="active" type="checkbox" {% if item.active %}checked{% endif %}> Active</label><button class="button button-small">Save</button>
+      </form>{% endfor %}
+      <form class="admin-row new-row" method="post" action="{{ url_for('main.save_flat_rate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="name" placeholder="New add-on" required><input name="price" type="number" step="0.01" min="0" placeholder="Price" required><input name="sort_order" type="number" value="0"><label class="check"><input name="active" type="checkbox" checked> Active</label><button class="button button-primary button-small">Add</button></form>
+    </div>
+  </section>
+</div>
+
+<section class="panel admin-section" id="locations">
+  <div class="section-heading"><span class="section-number">04</span><div><h2>Starting locations</h2><p>Origin addresses for automatic trip mileage</p></div></div>
+  <div class="stacked-admin-list locations-list">
+    {% for item in locations %}<form class="admin-row location-row" method="post" action="{{ url_for('main.save_location') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}">
+      <input name="name" value="{{ item.name }}" required><input name="address" value="{{ item.address }}" required><input name="city" value="{{ item.city }}" required><input name="state" value="{{ item.state }}" required><input name="zip_code" value="{{ item.zip_code }}" required><label class="check"><input name="active" type="checkbox" {% if item.active %}checked{% endif %}> Active</label><button class="button button-small">Save</button>
+    </form>{% endfor %}
+    <form class="admin-row location-row new-row" method="post" action="{{ url_for('main.save_location') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="name" placeholder="Location name" required><input name="address" placeholder="Street" required><input name="city" placeholder="City" required><input name="state" placeholder="State" required><input name="zip_code" placeholder="ZIP" required><label class="check"><input name="active" type="checkbox" checked> Active</label><button class="button button-primary button-small">Add</button></form>
+  </div>
+</section>
+
+<section class="panel admin-section" id="fields">
+  <div class="section-heading"><span class="section-number">05</span><div><h2>Calculator dropdowns</h2><p>Manage styles, colors, insulation, windows, job types, and building choices</p></div></div>
+  <div class="option-groups">
+  {% for category, label in category_labels.items() %}
+    <details class="option-group" {% if loop.first %}open{% endif %}><summary>{{ label }} <span>{{ options_by_category[category]|length }} options</span></summary>
+      {% for item in options_by_category[category] %}<form class="admin-row option-row" method="post" action="{{ url_for('main.save_field_option') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}"><input type="hidden" name="category" value="{{ category }}">
+        <input name="value" value="{{ item.value }}" required><input name="sort_order" type="number" value="{{ item.sort_order }}"><label class="check"><input name="active" type="checkbox" {% if item.active %}checked{% endif %}> Active</label><button class="button button-small">Save</button>
+      </form>{% endfor %}
+      <form class="admin-row option-row new-row" method="post" action="{{ url_for('main.save_field_option') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="category" value="{{ category }}"><input name="value" placeholder="New option" required><input name="sort_order" type="number" value="0"><label class="check"><input name="active" type="checkbox" checked> Active</label><button class="button button-primary button-small">Add</button></form>
+    </details>
+  {% endfor %}
+  </div>
+</section>
+
+<section class="panel admin-section" id="users">
+  <div class="section-heading"><span class="section-number">06</span><div><h2>User accounts</h2><p>Admins manage settings; standard users can calculate and print</p></div></div>
+  <div class="stacked-admin-list users-list">
+    {% for item in users %}<form class="admin-row user-row" method="post" action="{{ url_for('main.save_user') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}"><input name="username" value="{{ item.username }}" required><input name="password" type="password" placeholder="Leave blank to keep password"><select name="role"><option value="user" {% if item.role == 'user' %}selected{% endif %}>Standard user</option><option value="admin" {% if item.role == 'admin' %}selected{% endif %}>Administrator</option></select><label class="check"><input name="active" type="checkbox" {% if item.active %}checked{% endif %} {% if item.id == current_user.id %}disabled{% endif %}> Active</label><button class="button button-small">Save</button>
+    </form>{% endfor %}
+    <form class="admin-row user-row new-row" method="post" action="{{ url_for('main.save_user') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="username" placeholder="Username" required><input name="password" type="password" minlength="12" placeholder="12+ character password" required><select name="role"><option value="user">Standard user</option><option value="admin">Administrator</option></select><label class="check"><input name="active" type="checkbox" checked> Active</label><button class="button button-primary button-small">Add</button></form>
+  </div>
+</section>
+{% endblock %}

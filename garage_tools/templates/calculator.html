@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Installer Calculator · Summertown Garage Tools{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">Garage door operations</p>
+    <h1>Installer pricing sheet</h1>
+    <p>Build the job, verify the trip, and print a clean installer sheet.</p>
+  </div>
+  <div class="status-pill"><span></span> Rates loaded from admin settings</div>
+</div>
+
+<div id="form-alert" class="alert alert-danger hidden"></div>
+
+<form id="calculator-form" class="calculator-layout" novalidate>
+  <div class="calculator-main">
+    <section class="panel">
+      <div class="section-heading"><span class="section-number">01</span><div><h2>Job details</h2><p>Customer, trip, and installer information</p></div></div>
+      <div class="form-grid form-grid-4">
+        <label>Date<input id="job-date" type="date" required></label>
+        <label>Starting location
+          <select id="location-id" required>
+            {% for location in locations %}<option value="{{ location.id }}">{{ location.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Customer name<input id="customer-name" value="" required></label>
+        <label>Invoice / order #<input id="customer-invoice" required></label>
+        <label>Customer phone<input id="customer-phone" type="tel" placeholder="###-###-####" required></label>
+        <label>Installer
+          <select id="installer-id" required><option value="">Choose installer</option>{% for installer in installers %}<option value="{{ installer.id }}">{{ installer.name }}</option>{% endfor %}</select>
+        </label>
+        <label>Helper name<input id="helper-name"></label>
+        <label>Job type
+          <select id="job-type" required>{% for item in field_options.job_type %}<option>{{ item.value }}</option>{% endfor %}</select>
+        </label>
+        <label>Return trip
+          <select id="return-day">{% for item in field_options.return_day %}<option>{{ item.value }}</option>{% endfor %}</select>
+        </label>
+      </div>
+
+      <div class="subsection-heading"><h3>Customer address</h3><span>Used only to calculate one-way road mileage</span></div>
+      <div class="form-grid address-grid">
+        <label class="span-2">Street address<input id="customer-street" required></label>
+        <label>City<input id="customer-city" required></label>
+        <label>State<input id="customer-state" required></label>
+        <label>ZIP code<input id="customer-zip" inputmode="numeric" required></label>
+        <label>One-way mileage
+          <div class="input-suffix"><input id="miles" type="number" min="0" step="0.1" required><span>mi</span></div>
+        </label>
+        <div class="route-action">
+          <button id="distance-button" class="button button-secondary" type="button" {% if not maps_enabled %}disabled{% endif %}>Calculate route</button>
+          <small id="distance-status">{% if maps_enabled %}Uses Google road mileage{% else %}Automatic mileage is not configured; enter it manually{% endif %}</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading"><span class="section-number">02</span><div><h2>Door details</h2><p>Add each door and any paid options</p></div></div>
+      <div id="door-list" class="door-list"></div>
+      <button id="add-door" class="button button-ghost" type="button">＋ Add another door</button>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading"><span class="section-number">03</span><div><h2>Building information</h2><p>Details the installation crew needs on site</p></div></div>
+      <div class="form-grid form-grid-3">
+        <label>Truss type<select id="truss-type"><option value="">Choose one</option>{% for item in field_options.truss_type %}<option>{{ item.value }}</option>{% endfor %}</select></label>
+        <label>Door placement<select id="door-placement"><option value="">Choose one</option>{% for item in field_options.door_placement %}<option>{{ item.value }}</option>{% endfor %}</select></label>
+        <label>Building height<input id="building-height" type="number" min="0" step="0.1"><span class="field-hint">Feet</span></label>
+        <label class="span-all">Notes<textarea id="notes" rows="4" placeholder="Special access, hardware, schedule, or installation notes"></textarea></label>
+      </div>
+    </section>
+  </div>
+
+  <aside class="summary-card">
+    <p class="eyebrow">Live estimate</p>
+    <div class="summary-total"><span>Installer total</span><strong id="grand-total">$0.00</strong></div>
+    <dl>
+      <div><dt>One-way trip</dt><dd id="summary-miles">—</dd></div>
+      <div><dt>Rate band</dt><dd id="summary-band">—</dd></div>
+      <div><dt>Total door area</dt><dd id="summary-sqft">—</dd></div>
+      <div id="minimum-row" class="hidden"><dt>Minimum adjustment</dt><dd id="summary-minimum">—</dd></div>
+    </dl>
+    <div id="line-summary" class="line-summary"></div>
+    <button id="calculate-button" class="button button-primary button-block" type="button">Calculate total</button>
+    <button id="print-button" class="button button-secondary button-block" type="button" disabled>Print installer sheet</button>
+    <button id="reset-button" class="button button-link button-block" type="button">Reset form</button>
+    <p class="summary-note">The server recalculates every printed sheet from the current admin rates.</p>
+  </aside>
+</form>
+
+<form id="print-form" method="post" action="{{ url_for('main.print_preview') }}" target="_blank" class="hidden">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="payload" id="print-payload">
+</form>
+
+<script id="calculator-data" type="application/json">{{ calculator_data|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='calculator.js') }}"></script>{% endblock %}

@@ -1,0 +1,26 @@
+services:
+  garage-tools:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: summertown-garage-tools
+    restart: unless-stopped
+    ports:
+      - "${GARAGE_TOOLS_PORT:-8090}:8080"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in Portainer or .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in Portainer or .env}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      DATA_DIR: /data
+    volumes:
+      - garage_tools_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  garage_tools_data:

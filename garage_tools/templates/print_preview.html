@@ -8,7 +8,7 @@
 <body class="print-page">
   <div class="print-toolbar no-print"><button class="button button-primary" onclick="window.print()">Print sheet</button><button class="button button-secondary" onclick="window.close()">Close</button></div>
   <article class="print-sheet">
-    <header class="print-header"><div class="brand-mark">SM</div><div><p>SUMMERTOWN METALS</p><h1>Garage Door Installer Sheet</h1></div><div class="print-total"><span>Installer total</span><strong>${{ '%.2f'|format(result.total) }}</strong></div></header>
+    <header class="print-header"><img class="print-logo" src="{{ url_for('static', filename='summertown-metals-logo.svg') }}" alt="Summertown Metals"><div><p>GARAGE DOOR OPERATIONS</p><h1>Installer Pricing Sheet</h1></div><div class="print-total"><span>Installer total</span><strong>${{ '%.2f'|format(result.total) }}</strong></div></header>
     <section class="print-meta">
       <div><span>Date</span><strong>{{ job.get('date', '') }}</strong></div><div><span>Invoice / Order</span><strong>{{ job.get('invoice', '') }}</strong></div><div><span>Location</span><strong>{{ job.get('location_name', '') }}</strong></div><div><span>One-way mileage</span><strong>{{ '%.1f'|format(result.miles) }} mi</strong></div>
       <div><span>Customer</span><strong>{{ job.get('customer_name', '') }}</strong></div><div><span>Phone</span><strong>{{ job.get('phone', '') }}</strong></div><div><span>Installer</span><strong>{{ result.installer }}</strong></div><div><span>Helper</span><strong>{{ job.get('helper_name') or '—' }}</strong></div>
@@ -24,4 +24,3 @@
   </article>
 </body>
 </html>
-

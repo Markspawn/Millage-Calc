@@ -116,3 +116,8 @@ def test_print_preview_recalculates_server_side(app, logged_in_client):
     assert response.status_code == 200
     assert b"John Doe" in response.data
     assert b"$189.00" in response.data
+    assert b"Installer Component Check Sheet" in response.data
+    assert b"Panels - correct size and color" in response.data
+    assert b"Hardware boxes - correct size and all parts present" in response.data
+    assert b"Install Issues / Missing or Damaged Parts" in response.data
+    assert response.data.count(b'class="print-sheet') == 2

@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .calculations import CalculationError, calculate_job
 from .extensions import db
-from .models import FieldOption, FlatRateOption, Installer, Location, Opener, User
+from .models import FieldOption, FlatRateOption, Installer, Location, MileageSettings, Opener, User
 
 
 bp = Blueprint("main", __name__)
@@ -180,6 +180,7 @@ def admin():
         options_by_category=options_by_category,
         category_labels=CATEGORY_LABELS,
         users=User.query.order_by(User.username).all(),
+        mileage_settings=MileageSettings.query.first(),
     )
 
 
@@ -228,6 +229,28 @@ def save_installer():
         db.session.rollback()
         flash(str(exc), "danger")
         return redirect(url_for("main.admin") + "#installers")
+
+
+@bp.route("/admin/mileage-settings/save", methods=["POST"])
+@admin_required
+def save_mileage_settings():
+    settings = MileageSettings.query.first() or MileageSettings()
+    try:
+        band_1_limit = form_decimal("band_1_limit")
+        band_2_limit = form_decimal("band_2_limit")
+        gdim_start_miles = form_decimal("gdim_start_miles")
+        if not (Decimal("0") < band_1_limit < band_2_limit < gdim_start_miles):
+            raise ValueError("Mileage breakpoints must increase from the first band through the GDIM start mileage.")
+        settings.band_1_limit = band_1_limit
+        settings.band_2_limit = band_2_limit
+        settings.gdim_start_miles = gdim_start_miles
+        settings.gdim_rate = form_decimal("gdim_rate")
+        db.session.add(settings)
+        return save_and_redirect("Mileage rules saved.", "#mileage-rules")
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+        return redirect(url_for("main.admin") + "#mileage-rules")
 
 
 @bp.route("/admin/locations/save", methods=["POST"])

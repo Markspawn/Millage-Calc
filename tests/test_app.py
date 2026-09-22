@@ -1,4 +1,4 @@
-from garage_tools.models import FlatRateOption, Installer, Opener
+from garage_tools.models import FlatRateOption, Installer, MileageSettings, Opener
 
 
 def test_login_required(client):
@@ -18,15 +18,49 @@ def test_verified_mileage_bands(app, logged_in_client):
     with app.app_context():
         installer = Installer.query.filter_by(name="Adam Martin").one()
         installer_id = installer.id
-    expected = [(82.1, 189.00), (145.6, 204.75), (184.5, 236.25), (300.1, 236.25)]
-    for miles, total in expected:
+    expected = [
+        (99.9, 189.00, "Under 100 miles"),
+        (100.0, 204.75, "100–150 miles"),
+        (149.9, 204.75, "100–150 miles"),
+        (150.0, 236.25, "150–205 miles"),
+        (204.9, 236.25, "150–205 miles"),
+        (205.0, 1466.25, "205+ miles · GDIM"),
+    ]
+    for miles, total, band in expected:
         response = logged_in_client.post("/api/calculate", json={
             "installer_id": installer_id,
             "miles": miles,
             "doors": [{"quantity": 1, "width": 9, "height": 7, "pricing_type": "Standard", "opener_quantity": 0, "flat_rate_ids": []}],
         })
         assert response.status_code == 200
-        assert response.get_json()["result"]["total"] == total
+        result = response.get_json()["result"]
+        assert result["total"] == total
+        assert result["mileage_band"] == band
+
+
+def test_mileage_rounds_to_tenth(app, logged_in_client):
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="Adam Martin").one().id
+    response = logged_in_client.post("/api/calculate", json={
+        "installer_id": installer_id, "miles": 99.94,
+        "doors": [{"quantity": 1, "width": 9, "height": 7, "pricing_type": "Standard", "opener_quantity": 0, "flat_rate_ids": []}],
+    })
+    result = response.get_json()["result"]
+    assert result["miles"] == 99.9
+    assert result["mileage_band"] == "Under 100 miles"
+
+
+def test_gdim_uses_all_loaded_miles(app, logged_in_client):
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="Adam Martin").one().id
+    response = logged_in_client.post("/api/calculate", json={
+        "installer_id": installer_id, "miles": 205,
+        "doors": [{"quantity": 1, "width": 9, "height": 7, "pricing_type": "Standard", "opener_quantity": 0, "flat_rate_ids": []}],
+    })
+    result = response.get_json()["result"]
+    assert result["gdim_miles"] == 205.0
+    assert result["gdim_rate"] == 6.0
+    assert result["gdim_total"] == 1230.0
 
 
 def test_zero_miles_uses_local_rate(app, logged_in_client):
@@ -68,6 +102,24 @@ def test_admin_page(logged_in_client):
     assert response.status_code == 200
     assert b"Installers and mileage rates" in response.data
     assert b"Calculator dropdowns" in response.data
+    assert b"Mileage and GDIM rules" in response.data
+    assert b"GDIM per loaded mile" in response.data
+
+
+def test_admin_can_update_mileage_rules(app, logged_in_client):
+    response = logged_in_client.post("/admin/mileage-settings/save", data={
+        "band_1_limit": "95.0",
+        "band_2_limit": "145.0",
+        "gdim_start_miles": "210.0",
+        "gdim_rate": "7.25",
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        settings = MileageSettings.query.one()
+        assert float(settings.band_1_limit) == 95.0
+        assert float(settings.band_2_limit) == 145.0
+        assert float(settings.gdim_start_miles) == 210.0
+        assert float(settings.gdim_rate) == 7.25
 
 
 def test_admin_rate_change_updates_calculation(app, logged_in_client):
@@ -125,7 +177,8 @@ def test_print_preview_recalculates_server_side(app, logged_in_client):
     assert b"Garage Door Installation Sheet" in response.data
     assert b'class="pricing-only"' in response.data
     assert b'data-copy-type="internal"' in response.data
-    assert b"20260922-crew-copy-fix" in response.data
+    assert b"20260922-mileage-portrait" in response.data
+    assert b"size: letter portrait" in response.data
     assert b"applyCopyMode" in response.data
     assert b"setProperty('display', 'none', 'important')" in response.data
     assert response.data.count(b'class="print-sheet') == 2

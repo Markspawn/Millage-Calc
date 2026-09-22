@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from .models import FlatRateOption, Installer, Opener
+from .models import FlatRateOption, Installer, MileageSettings, Opener
 
 
 MONEY = Decimal("0.01")
+MILE = Decimal("0.1")
 
 
 class CalculationError(ValueError):
@@ -38,7 +39,14 @@ def calculate_job(payload: dict) -> dict:
     if not installer:
         raise CalculationError("Choose an active installer.")
 
-    miles = decimal_value(payload.get("miles"), "One-way mileage")
+    miles = decimal_value(payload.get("miles"), "One-way mileage").quantize(MILE, rounding=ROUND_HALF_UP)
+    mileage_settings = MileageSettings.query.first()
+    if not mileage_settings:
+        raise CalculationError("Mileage settings are not configured.")
+    band_1_limit = Decimal(str(mileage_settings.band_1_limit))
+    band_2_limit = Decimal(str(mileage_settings.band_2_limit))
+    gdim_start_miles = Decimal(str(mileage_settings.gdim_start_miles))
+    gdim_rate = Decimal(str(mileage_settings.gdim_rate))
     doors = payload.get("doors") or []
     if not doors:
         raise CalculationError("Add at least one door.")
@@ -84,7 +92,13 @@ def calculate_job(payload: dict) -> dict:
                 flat_rates.append(option.name)
                 flat_total += option.price
 
-        rate = Decimal(str(installer.rate_for(pricing_type, float(miles))))
+        rate = Decimal(str(installer.rate_for(
+            pricing_type,
+            float(miles),
+            float(band_1_limit),
+            float(band_2_limit),
+            float(gdim_start_miles),
+        )))
         installation_total = sqft * rate
         line_total = money(installation_total + opener_total + flat_total)
         total += line_total
@@ -109,14 +123,27 @@ def calculate_job(payload: dict) -> dict:
     minimum_sqft = Decimal(str(installer.minimum_sqft or 0))
     if minimum_sqft and actual_sqft < minimum_sqft:
         missing_sqft = minimum_sqft - actual_sqft
-        minimum_rate = Decimal(str(installer.rate_for("Standard", float(miles))))
+        minimum_rate = Decimal(str(installer.rate_for(
+            "Standard",
+            float(miles),
+            float(band_1_limit),
+            float(band_2_limit),
+            float(gdim_start_miles),
+        )))
         minimum_adjustment = money(missing_sqft * minimum_rate)
         total += minimum_adjustment
+
+    gdim_miles = miles if miles >= gdim_start_miles else Decimal("0")
+    gdim_total = money(gdim_miles * gdim_rate)
+    total += gdim_total
 
     return {
         "installer": installer.name,
         "miles": float(miles),
-        "mileage_band": mileage_band(float(miles)),
+        "mileage_band": mileage_band(miles, band_1_limit, band_2_limit, gdim_start_miles),
+        "gdim_miles": float(gdim_miles),
+        "gdim_rate": float(gdim_rate),
+        "gdim_total": float(gdim_total),
         "actual_square_feet": float(actual_sqft),
         "minimum_square_feet": float(minimum_sqft),
         "minimum_adjustment": float(minimum_adjustment),
@@ -125,11 +152,14 @@ def calculate_job(payload: dict) -> dict:
     }
 
 
-def mileage_band(miles: float) -> str:
-    if miles <= 100:
-        return "0–100 miles"
-    if miles <= 150:
-        return "101–150 miles"
-    if miles <= 200:
-        return "151–200 miles"
-    return "201+ miles"
+def mileage_band(miles: Decimal, band_1_limit: Decimal, band_2_limit: Decimal, gdim_start_miles: Decimal) -> str:
+    first = display_number(band_1_limit)
+    second = display_number(band_2_limit)
+    gdim_start = display_number(gdim_start_miles)
+    if miles < band_1_limit:
+        return f"Under {first} miles"
+    if miles < band_2_limit:
+        return f"{first}–{second} miles"
+    if miles < gdim_start_miles:
+        return f"{second}–{gdim_start} miles"
+    return f"{gdim_start}+ miles · GDIM"

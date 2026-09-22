@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from .extensions import db
-from .models import FieldOption, FlatRateOption, Installer, Location, Opener, User
+from .models import FieldOption, FlatRateOption, Installer, Location, MileageSettings, Opener, User
 
 
 def seed_defaults(admin_username: str | None, admin_password: str | None) -> None:
@@ -21,6 +21,14 @@ def seed_defaults(admin_username: str | None, admin_password: str | None) -> Non
         ]
         for name, address, city, state, zip_code in locations:
             db.session.add(Location(name=name, address=address, city=city, state=state, zip_code=zip_code))
+
+    if not MileageSettings.query.first():
+        db.session.add(MileageSettings(
+            band_1_limit=Decimal("100.0"),
+            band_2_limit=Decimal("150.0"),
+            gdim_start_miles=Decimal("205.0"),
+            gdim_rate=Decimal("6.00"),
+        ))
 
     if not Installer.query.first():
         normal_names = [

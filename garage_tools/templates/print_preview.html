@@ -3,24 +3,41 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Installer Sheet · {{ job.get('invoice', '') }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260922-crew-copy-fix') }}">
+  <style>
+    /* Keep copy visibility correct even if a browser has an older stylesheet cached. */
+    .crew-copy-only { display: none !important; }
+    body[data-copy-type="crew"] .internal-copy-only,
+    body[data-copy-type="crew"] .pricing-only { display: none !important; }
+    body[data-copy-type="crew"] .crew-copy-only { display: inline !important; }
+    @media print {
+      @page { size: letter landscape; margin: .35in; }
+      .pricing-sheet { break-after: page !important; page-break-after: always !important; }
+      .checklist-sheet { break-before: auto !important; page-break-before: auto !important; }
+    }
+  </style>
 </head>
-<body class="print-page">
-  <div class="print-toolbar no-print"><button class="button button-primary" onclick="window.print()">Print sheet</button><button class="button button-secondary" onclick="window.close()">Close</button></div>
-  <article class="print-sheet">
-    <header class="print-header"><img class="print-logo" src="{{ url_for('static', filename='summertown-metals-logo.svg') }}" alt="Summertown Metals"><div><p>GARAGE DOOR OPERATIONS</p><h1>Installer Pricing Sheet</h1></div><div class="print-total"><span>Installer total</span><strong>${{ '%.2f'|format(result.total) }}</strong></div></header>
+<body class="print-page" data-copy-type="internal">
+  <div class="print-toolbar no-print">
+    <span class="print-toolbar-label">Choose a copy to print:</span>
+    <button class="button button-primary" type="button" onclick="printCopy('internal')">Print internal copy</button>
+    <button class="button button-secondary" type="button" onclick="printCopy('crew')">Print crew copy</button>
+    <button class="button button-link" type="button" onclick="window.close()">Close</button>
+  </div>
+  <article class="print-sheet pricing-sheet">
+    <header class="print-header"><img class="print-logo" src="{{ url_for('static', filename='summertown-metals-logo.svg') }}" alt="Summertown Metals"><div><p>GARAGE DOOR OPERATIONS</p><h1><span class="internal-copy-only">Installer Pricing Sheet</span><span class="crew-copy-only">Garage Door Installation Sheet</span></h1></div><div class="print-total"><span><span class="internal-copy-only">Installer total</span><span class="crew-copy-only">Distribution</span></span><strong><span class="internal-copy-only">${{ '%.2f'|format(result.total) }}</span><span class="crew-copy-only">Crew Copy</span></strong></div></header>
     <section class="print-meta">
       <div><span>Date</span><strong>{{ job.get('date', '') }}</strong></div><div><span>Invoice / Order</span><strong>{{ job.get('invoice', '') }}</strong></div><div><span>Location</span><strong>{{ job.get('location_name', '') }}</strong></div><div><span>One-way mileage</span><strong>{{ '%.1f'|format(result.miles) }} mi</strong></div>
       <div><span>Customer</span><strong>{{ job.get('customer_name', '') }}</strong></div><div><span>Phone</span><strong>{{ job.get('phone', '') }}</strong></div><div><span>Installer</span><strong>{{ result.installer }}</strong></div><div><span>Helper</span><strong>{{ job.get('helper_name') or '—' }}</strong></div>
       <div class="span-2"><span>Job address</span><strong>{{ job.get('street', '') }}, {{ job.get('city', '') }}, {{ job.get('state', '') }} {{ job.get('zip_code', '') }}</strong></div><div><span>Job type</span><strong>{{ job.get('job_type', '') }}</strong></div><div><span>Return trip</span><strong>{{ job.get('return_day', '') }}</strong></div>
     </section>
-    <table class="print-table"><thead><tr><th>Qty</th><th>Size</th><th>Style</th><th>Pricing</th><th>Color / Insulation</th><th>Windows</th><th>Opener</th><th>Add-ons</th><th>Line total</th></tr></thead><tbody>
-      {% for door in doors %}{% set line = result.lines[loop.index0] %}<tr><td>{{ door.quantity }}</td><td>{{ door.width }}′ × {{ door.height }}′</td><td>{{ door.door_style }}</td><td>{{ door.pricing_type }}<small>${{ '%.2f'|format(line.rate) }}/sq. ft.</small></td><td>{{ door.color }}<small>{{ door.insulation }}</small></td><td>{{ door.window }}</td><td>{{ line.opener_name }}{% if line.opener_quantity %}<small>Qty {{ line.opener_quantity|int }}</small>{% endif %}</td><td>{{ line.flat_rates|join(', ') or '—' }}</td><td>${{ '%.2f'|format(line.line_total) }}</td></tr>{% endfor %}
+    <table class="print-table"><thead><tr><th>Qty</th><th>Size</th><th>Style</th><th class="pricing-only">Pricing</th><th>Color / Insulation</th><th>Windows</th><th>Opener</th><th>Add-ons</th><th class="pricing-only">Line total</th></tr></thead><tbody>
+      {% for door in doors %}{% set line = result.lines[loop.index0] %}<tr><td>{{ door.quantity }}</td><td>{{ door.width }}′ × {{ door.height }}′</td><td>{{ door.door_style }}</td><td class="pricing-only">{{ door.pricing_type }}<small>${{ '%.2f'|format(line.rate) }}/sq. ft.</small></td><td>{{ door.color }}<small>{{ door.insulation }}</small></td><td>{{ door.window }}</td><td>{{ line.opener_name }}{% if line.opener_quantity %}<small>Qty {{ line.opener_quantity|int }}</small>{% endif %}</td><td>{{ line.flat_rates|join(', ') or '—' }}</td><td class="pricing-only">${{ '%.2f'|format(line.line_total) }}</td></tr>{% endfor %}
     </tbody></table>
-    {% if result.minimum_adjustment %}<div class="minimum-note">Minimum square-foot adjustment: ${{ '%.2f'|format(result.minimum_adjustment) }} ({{ result.minimum_square_feet|int }} sq. ft. minimum)</div>{% endif %}
+    {% if result.minimum_adjustment %}<div class="minimum-note pricing-only">Minimum square-foot adjustment: ${{ '%.2f'|format(result.minimum_adjustment) }} ({{ result.minimum_square_feet|int }} sq. ft. minimum)</div>{% endif %}
     <section class="print-building"><div><span>Truss type</span><strong>{{ job.get('truss_type') or '—' }}</strong></div><div><span>Door placement</span><strong>{{ job.get('door_placement') or '—' }}</strong></div><div><span>Building height</span><strong>{% if job.get('building_height') %}{{ job.get('building_height') }} ft{% else %}—{% endif %}</strong></div></section>
     <section class="print-notes"><span>Notes</span><p>{{ job.get('notes') or 'No additional notes.' }}</p></section>
-    <footer><span>Calculated using {{ result.mileage_band }} installer rates.</span><span>Generated by Summertown Garage Tools</span></footer>
+    <footer><span class="internal-copy-only">Calculated using {{ result.mileage_band }} installer rates.</span><span class="crew-copy-only">Prepared for the installation crew.</span><span>Generated by Summertown Garage Tools</span></footer>
   </article>
   <article class="print-sheet checklist-sheet">
     <header class="print-header checklist-header">
@@ -68,5 +85,37 @@
 
     <footer><span>Attach this completed check sheet to the job paperwork.</span><span>Generated by Summertown Garage Tools</span></footer>
   </article>
+  <script>
+    const internalTitle = document.title;
+    const crewTitle = 'Crew Installation Sheet · {{ job.get("invoice", "") }}';
+
+    function applyCopyMode(copyType) {
+      document.body.dataset.copyType = copyType;
+      document.title = copyType === 'crew' ? crewTitle : internalTitle;
+
+      const crewCopy = copyType === 'crew';
+      document.querySelectorAll('.internal-copy-only, .pricing-only').forEach((element) => {
+        if (crewCopy) {
+          element.style.setProperty('display', 'none', 'important');
+        } else {
+          element.style.removeProperty('display');
+        }
+      });
+      document.querySelectorAll('.crew-copy-only').forEach((element) => {
+        element.style.setProperty('display', crewCopy ? 'inline' : 'none', 'important');
+      });
+    }
+
+    function printCopy(copyType) {
+      applyCopyMode(copyType);
+      window.setTimeout(() => window.print(), 50);
+    }
+
+    window.addEventListener('afterprint', () => {
+      applyCopyMode('internal');
+    });
+
+    applyCopyMode('internal');
+  </script>
 </body>
 </html>

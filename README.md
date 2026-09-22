@@ -6,7 +6,8 @@ A modern, self-contained replacement for the Summertown Metals garage-door insta
 
 - Responsive garage-door trip and installer-pricing calculator
 - Server-validated totals using `Decimal` currency math
-- One-way mileage tiers for standard and drum-door pricing
+- Admin-managed one-way mileage tiers for standard and drum-door pricing
+- GDIM loaded-mile pricing beginning at the configured mileage (205 miles and $6.00 by default)
 - Adjustable installer minimum square footage
 - Adjustable openers and flat-rate add-ons
 - Administrator-managed locations and dropdown options
@@ -20,7 +21,7 @@ A modern, self-contained replacement for the Summertown Metals garage-door insta
 
 `quantity × width × height × applicable installer rate + openers + flat-rate add-ons`
 
-Mileage is one-way. A zero-mile trip is placed in the 0–100 tier instead of producing a zero-dollar invoice. Minimum square footage is applied to the job after all door areas are totaled.
+Mileage is one-way and rounded to the nearest tenth. The default tiers are under 100, 100–150, 150–205, and 205+ miles. At 205 miles and above, GDIM is added at $6.00 per loaded mile by default. Mileage breakpoints and the GDIM rate are editable in Admin. Minimum square footage is applied to the job after all door areas are totaled.
 
 ## Quick local start
 

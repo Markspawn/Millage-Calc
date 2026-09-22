@@ -147,6 +147,11 @@
     const minimumRow = document.getElementById("minimum-row");
     minimumRow.classList.toggle("hidden", !result.minimum_adjustment);
     document.getElementById("summary-minimum").textContent = money.format(result.minimum_adjustment);
+    const gdimRow = document.getElementById("gdim-row");
+    gdimRow.classList.toggle("hidden", !result.gdim_total);
+    document.getElementById("summary-gdim").textContent = result.gdim_total
+      ? `${result.gdim_miles.toFixed(1)} mi × ${money.format(result.gdim_rate)} = ${money.format(result.gdim_total)}`
+      : "—";
     const summary = document.getElementById("line-summary");
     summary.innerHTML = "";
     result.lines.forEach((line, index) => {

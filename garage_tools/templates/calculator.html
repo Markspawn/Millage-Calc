@@ -79,6 +79,7 @@
       <div><dt>Rate band</dt><dd id="summary-band">—</dd></div>
       <div><dt>Total door area</dt><dd id="summary-sqft">—</dd></div>
       <div id="minimum-row" class="hidden"><dt>Minimum adjustment</dt><dd id="summary-minimum">—</dd></div>
+      <div id="gdim-row" class="hidden"><dt>GDIM loaded mileage</dt><dd id="summary-gdim">—</dd></div>
     </dl>
     <div id="line-summary" class="line-summary"></div>
     <button id="calculate-button" class="button button-primary button-block" type="button">Calculate total</button>
@@ -95,4 +96,4 @@
 
 <script id="calculator-data" type="application/json">{{ calculator_data|tojson }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='calculator.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='calculator.js', v='20260922-mileage-portrait') }}"></script>{% endblock %}

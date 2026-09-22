@@ -56,17 +56,32 @@ class Installer(db.Model):
     drum_201_plus = db.Column(db.Numeric(10, 2), nullable=False, default=0)
     active = db.Column(db.Boolean, nullable=False, default=True)
 
-    def rate_for(self, pricing_type: str, miles: float):
+    def rate_for(
+        self,
+        pricing_type: str,
+        miles: float,
+        band_1_limit: float = 100,
+        band_2_limit: float = 150,
+        gdim_start_miles: float = 205,
+    ):
         prefix = "drum" if pricing_type == "Drum Door" else "standard"
-        if miles <= 100:
+        if miles < band_1_limit:
             suffix = "0_100"
-        elif miles <= 150:
+        elif miles < band_2_limit:
             suffix = "101_150"
-        elif miles <= 200:
+        elif miles < gdim_start_miles:
             suffix = "151_200"
         else:
             suffix = "201_plus"
         return getattr(self, f"{prefix}_{suffix}")
+
+
+class MileageSettings(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    band_1_limit = db.Column(db.Numeric(6, 1), nullable=False, default=100)
+    band_2_limit = db.Column(db.Numeric(6, 1), nullable=False, default=150)
+    gdim_start_miles = db.Column(db.Numeric(6, 1), nullable=False, default=205)
+    gdim_rate = db.Column(db.Numeric(10, 2), nullable=False, default=6)
 
 
 class Opener(db.Model):

@@ -7,14 +7,26 @@
 </div>
 
 <nav class="admin-jump no-print">
-  <a href="#installers">Installers</a><a href="#openers">Openers</a><a href="#flat-rates">Add-ons</a><a href="#locations">Locations</a><a href="#fields">Dropdowns</a><a href="#users">Users</a>
+  <a href="#mileage-rules">Mileage rules</a><a href="#installers">Installers</a><a href="#openers">Openers</a><a href="#flat-rates">Add-ons</a><a href="#locations">Locations</a><a href="#fields">Dropdowns</a><a href="#users">Users</a>
 </nav>
 
+<section class="panel admin-section" id="mileage-rules">
+  <div class="section-heading"><span class="section-number">01</span><div><h2>Mileage and GDIM rules</h2><p>One-way mileage is kept to one decimal place. Trips at or above the GDIM start use the loaded-mile charge.</p></div></div>
+  <form class="form-grid form-grid-4" method="post" action="{{ url_for('main.save_mileage_settings') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Under-mileage limit<input name="band_1_limit" type="number" min="0.1" step="0.1" value="{{ mileage_settings.band_1_limit }}" required><span class="field-hint">Default: 100 miles</span></label>
+    <label>Middle-band limit<input name="band_2_limit" type="number" min="0.1" step="0.1" value="{{ mileage_settings.band_2_limit }}" required><span class="field-hint">Default: 150 miles</span></label>
+    <label>GDIM starts at<input name="gdim_start_miles" type="number" min="0.1" step="0.1" value="{{ mileage_settings.gdim_start_miles }}" required><span class="field-hint">Default: 205 miles</span></label>
+    <label>GDIM per loaded mile<input name="gdim_rate" type="number" min="0" step="0.01" value="{{ mileage_settings.gdim_rate }}" required><span class="field-hint">Default: $6.00</span></label>
+    <div class="span-all"><button class="button button-primary" type="submit">Save mileage rules</button></div>
+  </form>
+</section>
+
 <section class="panel admin-section" id="installers">
-  <div class="section-heading"><span class="section-number">01</span><div><h2>Installers and mileage rates</h2><p>Per-square-foot rates use one-way mileage. DD means Drum Door pricing.</p></div></div>
+  <div class="section-heading"><span class="section-number">02</span><div><h2>Installers and mileage rates</h2><p>Per-square-foot rates use one-way mileage. DD means Drum Door pricing.</p></div></div>
   <div class="table-scroll">
     <table class="admin-table rate-table">
-      <thead><tr><th>Installer</th><th>Min. sq. ft.</th><th>0–100</th><th>101–150</th><th>151–200</th><th>201+</th><th>DD 0–100</th><th>DD 101–150</th><th>DD 151–200</th><th>DD 201+</th><th>Active</th><th></th></tr></thead>
+      <thead><tr><th>Installer</th><th>Min. sq. ft.</th><th>Under {{ mileage_settings.band_1_limit|int }}</th><th>{{ mileage_settings.band_1_limit|int }}–{{ mileage_settings.band_2_limit|int }}</th><th>{{ mileage_settings.band_2_limit|int }}–{{ mileage_settings.gdim_start_miles|int }}</th><th>{{ mileage_settings.gdim_start_miles|int }}+</th><th>DD under {{ mileage_settings.band_1_limit|int }}</th><th>DD {{ mileage_settings.band_1_limit|int }}–{{ mileage_settings.band_2_limit|int }}</th><th>DD {{ mileage_settings.band_2_limit|int }}–{{ mileage_settings.gdim_start_miles|int }}</th><th>DD {{ mileage_settings.gdim_start_miles|int }}+</th><th>Active</th><th></th></tr></thead>
       <tbody>
       {% for item in installers %}
         {% set form_id = 'installer-' ~ item.id %}
@@ -39,7 +51,7 @@
 
 <div class="admin-grid-2">
   <section class="panel admin-section" id="openers">
-    <div class="section-heading compact"><span class="section-number">02</span><div><h2>Garage door openers</h2><p>Flat price per opener</p></div></div>
+    <div class="section-heading compact"><span class="section-number">03</span><div><h2>Garage door openers</h2><p>Flat price per opener</p></div></div>
     <div class="stacked-admin-list">
       {% for item in openers %}<form class="admin-row" method="post" action="{{ url_for('main.save_opener') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}">
@@ -50,7 +62,7 @@
   </section>
 
   <section class="panel admin-section" id="flat-rates">
-    <div class="section-heading compact"><span class="section-number">03</span><div><h2>Flat-rate add-ons</h2><p>Special installation charges</p></div></div>
+    <div class="section-heading compact"><span class="section-number">04</span><div><h2>Flat-rate add-ons</h2><p>Special installation charges</p></div></div>
     <div class="stacked-admin-list">
       {% for item in flat_rates %}<form class="admin-row" method="post" action="{{ url_for('main.save_flat_rate') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}">
@@ -62,7 +74,7 @@
 </div>
 
 <section class="panel admin-section" id="locations">
-  <div class="section-heading"><span class="section-number">04</span><div><h2>Starting locations</h2><p>Origin addresses for automatic trip mileage</p></div></div>
+  <div class="section-heading"><span class="section-number">05</span><div><h2>Starting locations</h2><p>Origin addresses for automatic trip mileage</p></div></div>
   <div class="stacked-admin-list locations-list">
     {% for item in locations %}<form class="admin-row location-row" method="post" action="{{ url_for('main.save_location') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}">
@@ -73,7 +85,7 @@
 </section>
 
 <section class="panel admin-section" id="fields">
-  <div class="section-heading"><span class="section-number">05</span><div><h2>Calculator dropdowns</h2><p>Manage styles, colors, insulation, windows, job types, and building choices</p></div></div>
+  <div class="section-heading"><span class="section-number">06</span><div><h2>Calculator dropdowns</h2><p>Manage styles, colors, insulation, windows, job types, and building choices</p></div></div>
   <div class="option-groups">
   {% for category, label in category_labels.items() %}
     <details class="option-group" {% if loop.first %}open{% endif %}><summary>{{ label }} <span>{{ options_by_category[category]|length }} options</span></summary>
@@ -88,7 +100,7 @@
 </section>
 
 <section class="panel admin-section" id="users">
-  <div class="section-heading"><span class="section-number">06</span><div><h2>User accounts</h2><p>Admins manage settings; standard users can calculate and print</p></div></div>
+  <div class="section-heading"><span class="section-number">07</span><div><h2>User accounts</h2><p>Admins manage settings; standard users can calculate and print</p></div></div>
   <div class="stacked-admin-list users-list">
     {% for item in users %}<form class="admin-row user-row" method="post" action="{{ url_for('main.save_user') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ item.id }}"><input name="username" value="{{ item.username }}" required><input name="password" type="password" placeholder="Leave blank to keep password"><select name="role"><option value="user" {% if item.role == 'user' %}selected{% endif %}>Standard user</option><option value="admin" {% if item.role == 'admin' %}selected{% endif %}>Administrator</option></select><label class="check"><input name="active" type="checkbox" {% if item.active %}checked{% endif %} {% if item.id == current_user.id %}disabled{% endif %}> Active</label><button class="button button-small">Save</button>

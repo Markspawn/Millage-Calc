@@ -178,7 +178,8 @@ legend { margin-bottom: 7px; color: #344454; font-size: 12px; font-weight: 600; 
 
 /* Print */
 .print-page { background: #dfe4e8; padding: 24px; }
-.print-toolbar { width: min(1100px, 100%); margin: 0 auto 15px; display: flex; justify-content: flex-end; gap: 8px; }
+.print-toolbar { width: min(1100px, 100%); margin: 0 auto 15px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.print-toolbar-label { margin-right: auto; color: #465566; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .print-sheet { width: min(1100px, 100%); min-height: 8.5in; margin: 0 auto; background: white; padding: 38px; box-shadow: 0 10px 35px rgba(0,0,0,.14); }
 .print-header { display: grid; grid-template-columns: 155px 1fr auto; align-items: center; gap: 22px; padding-bottom: 20px; border-bottom: 4px solid var(--navy); }
 .print-logo { display: block; width: 150px; height: auto; }
@@ -187,6 +188,10 @@ legend { margin-bottom: 7px; color: #344454; font-size: 12px; font-weight: 600; 
 .print-total { text-align: right; }
 .print-total span { display: block; color: var(--muted); font-size: 10px; }
 .print-total strong { font: 600 30px/1 Oswald, sans-serif; color: var(--navy); }
+.crew-copy-only { display: none; }
+body[data-copy-type="crew"] .internal-copy-only,
+body[data-copy-type="crew"] .pricing-only { display: none !important; }
+body[data-copy-type="crew"] .crew-copy-only { display: inline; }
 .print-meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px 20px; padding: 20px 0; }
 .print-meta div, .print-building div { display: grid; gap: 3px; }
 .print-meta span, .print-building span, .print-notes span { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .05em; }
@@ -253,6 +258,8 @@ legend { margin-bottom: 7px; color: #344454; font-size: 12px; font-weight: 600; 
   .login-logo-panel { width: 210px; margin-bottom: 28px; }
   .login-art h1 { font-size: 34px; }
   .login-form { padding: 38px 30px; }
+  .print-toolbar { flex-wrap: wrap; }
+  .print-toolbar-label { flex-basis: 100%; }
 }
 
 @media print {
@@ -260,7 +267,8 @@ legend { margin-bottom: 7px; color: #344454; font-size: 12px; font-weight: 600; 
   .no-print { display: none !important; }
   body.print-page { padding: 0; background: white; }
   .print-sheet { width: 100%; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  .pricing-sheet { break-after: page; page-break-after: always; }
   .print-sheet + .print-sheet { margin-top: 0; }
-  .checklist-sheet { display: block; break-before: page; page-break-before: always; }
+  .checklist-sheet { display: block; }
   .checklist-sheet footer { margin-top: 10px; }
 }

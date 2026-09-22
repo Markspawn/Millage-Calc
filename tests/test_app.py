@@ -120,4 +120,9 @@ def test_print_preview_recalculates_server_side(app, logged_in_client):
     assert b"Panels - correct size and color" in response.data
     assert b"Hardware boxes - correct size and all parts present" in response.data
     assert b"Install Issues / Missing or Damaged Parts" in response.data
+    assert b"Print internal copy" in response.data
+    assert b"Print crew copy" in response.data
+    assert b"Garage Door Installation Sheet" in response.data
+    assert b'class="pricing-only"' in response.data
+    assert b'data-copy-type="internal"' in response.data
     assert response.data.count(b'class="print-sheet') == 2

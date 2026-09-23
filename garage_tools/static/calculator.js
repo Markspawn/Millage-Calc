@@ -111,6 +111,7 @@
         truss_type: document.getElementById("truss-type").value,
         door_placement: document.getElementById("door-placement").value,
         building_height: document.getElementById("building-height").value,
+        concrete: document.getElementById("concrete").value,
         notes: document.getElementById("notes").value.trim(),
       }
     };
@@ -211,4 +212,3 @@
   form.querySelectorAll("input, select, textarea").forEach(control => control.addEventListener("change", scheduleLiveCalculate));
   addDoor();
 })();
-

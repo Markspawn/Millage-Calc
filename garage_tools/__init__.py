@@ -4,10 +4,27 @@ import os
 from pathlib import Path
 
 from flask import Flask
+from sqlalchemy import inspect, text
 
 from .extensions import csrf, db, login_manager
 from .models import User
 from .seed import seed_defaults
+
+
+def ensure_mileage_columns() -> None:
+    """Apply the additive schema upgrade needed by existing installations."""
+    columns = {column["name"] for column in inspect(db.engine).get_columns("mileage_settings")}
+    additions = {
+        "truck_routing_enabled": "BOOLEAN NOT NULL DEFAULT 0",
+        "truck_height_feet": "NUMERIC(6, 2)",
+        "truck_width_feet": "NUMERIC(6, 2)",
+        "truck_length_feet": "NUMERIC(6, 2)",
+        "truck_weight_pounds": "NUMERIC(10, 0)",
+    }
+    for name, definition in additions.items():
+        if name not in columns:
+            db.session.execute(text(f"ALTER TABLE mileage_settings ADD COLUMN {name} {definition}"))
+    db.session.commit()
 
 
 def create_app(test_config: dict | None = None) -> Flask:
@@ -47,6 +64,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     with app.app_context():
         db.create_all()
+        ensure_mileage_columns()
         if not User.query.first() and not (os.environ.get("ADMIN_USERNAME") and os.environ.get("ADMIN_PASSWORD")):
             raise RuntimeError("ADMIN_USERNAME and ADMIN_PASSWORD are required for the first startup.")
         seed_defaults(os.environ.get("ADMIN_USERNAME"), os.environ.get("ADMIN_PASSWORD"))

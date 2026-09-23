@@ -49,7 +49,7 @@
         </label>
         <div class="route-action">
           <button id="distance-button" class="button button-secondary" type="button" {% if not maps_enabled %}disabled{% endif %}>Calculate route</button>
-          <small id="distance-status">{% if maps_enabled %}Uses Google road mileage{% else %}Automatic mileage is not configured; enter it manually{% endif %}</small>
+          <small id="distance-status">{% if maps_enabled and truck_routing_enabled %}Uses Google large-truck routing{% elif maps_enabled %}Uses standard Google road mileage{% else %}Automatic mileage is not configured; enter it manually{% endif %}</small>
         </div>
       </div>
     </section>

@@ -94,7 +94,11 @@ def test_openers_and_flat_rates(app, logged_in_client):
         "installer_id": installer_id, "miles": 82.1,
         "doors": [{"quantity": 1, "width": 9, "height": 7, "pricing_type": "Standard", "opener_quantity": 2, "opener_id": opener_id, "flat_rate_ids": [flat_id]}],
     })
-    assert response.get_json()["result"]["total"] == 639.00
+    result = response.get_json()["result"]
+    assert result["total"] == 639.00
+    assert result["lines"][0]["opener_price"] == 175.00
+    assert result["lines"][0]["opener_total"] == 350.00
+    assert result["lines"][0]["flat_rate_items"] == [{"name": "High Lift", "price": 100.00}]
 
 
 def test_admin_page(logged_in_client):
@@ -175,10 +179,45 @@ def test_print_preview_recalculates_server_side(app, logged_in_client):
     assert b"Print internal copy" in response.data
     assert b"Print crew copy" in response.data
     assert b"Garage Door Installation Sheet" in response.data
-    assert b'class="pricing-only"' in response.data
+    assert b"pricing-breakdown-row pricing-only internal-copy-only" in response.data
     assert b'data-copy-type="internal"' in response.data
-    assert b"20260922-mileage-portrait" in response.data
+    assert b"20260923-concrete-pricing-font" in response.data
     assert b"size: letter portrait" in response.data
     assert b"applyCopyMode" in response.data
     assert b"setProperty('display', 'none', 'important')" in response.data
     assert response.data.count(b'class="print-sheet') == 2
+
+
+def test_internal_print_itemizes_prices_and_prints_concrete(app, logged_in_client):
+    import json
+
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="Adam Martin").one().id
+        opener_id = Opener.query.filter_by(name="GENIE CHAIN DRIVE").one().id
+        flat_id = FlatRateOption.query.filter_by(name="High Lift").one().id
+    payload = {
+        "installer_id": installer_id,
+        "miles": 82.1,
+        "job": {
+            "customer_name": "John Doe",
+            "invoice": "DETAIL-PRINT",
+            "concrete": "Yes",
+        },
+        "doors": [{
+            "quantity": 1, "width": 9, "height": 7,
+            "door_style": "Standard Short Raised Panel", "pricing_type": "Standard",
+            "color": "White", "insulation": "Non-Insulated", "window": "None",
+            "opener_quantity": 2, "opener_id": opener_id, "flat_rate_ids": [flat_id],
+        }],
+    }
+    response = logged_in_client.post("/print-preview", data={"payload": json.dumps(payload)})
+    assert response.status_code == 200
+    assert b"Concrete" in response.data
+    assert b"Yes" in response.data
+    assert b"pricing-breakdown-row pricing-only internal-copy-only" in response.data
+    assert b"Standard installation" in response.data
+    assert b"63.0 sq. ft. \xc3\x97 $3.00 = $189.00" in response.data
+    assert b"2 \xc3\x97 $175.00 each = $350.00" in response.data
+    assert b"High Lift add-on" in response.data
+    assert b"$100.00" in response.data
+    assert b"$639.00" in response.data

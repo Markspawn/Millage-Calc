@@ -6,13 +6,12 @@ A modern, self-contained replacement for the Summertown Metals garage-door insta
 
 - Responsive garage-door trip and installer-pricing calculator
 - Server-validated totals using `Decimal` currency math
-- Admin-managed one-way mileage tiers for standard and drum-door pricing
-- GDIM loaded-mile pricing beginning at the configured mileage (205 miles and $6.00 by default)
+- One-way mileage tiers for standard and drum-door pricing
 - Adjustable installer minimum square footage
 - Adjustable openers and flat-rate add-ons
 - Administrator-managed locations and dropdown options
 - Standard-user and administrator accounts
-- Google Routes API mileage with manual-mileage fallback
+- Google Routes API mileage with an admin-defined large-truck profile and manual-mileage fallback
 - Print-ready installer sheet; customer jobs are not stored
 - SQLite database on a persistent Docker volume
 - Health check, non-root container, CSRF protection, and password hashing
@@ -21,7 +20,7 @@ A modern, self-contained replacement for the Summertown Metals garage-door insta
 
 `quantity × width × height × applicable installer rate + openers + flat-rate add-ons`
 
-Mileage is one-way and rounded to the nearest tenth. The default tiers are under 100, 100–150, 150–205, and 205+ miles. At 205 miles and above, GDIM is added at $6.00 per loaded mile by default. Mileage breakpoints and the GDIM rate are editable in Admin. Minimum square footage is applied to the job after all door areas are totaled.
+Mileage is one-way. A zero-mile trip is placed in the 0–100 tier instead of producing a zero-dollar invoice. Minimum square footage is applied to the job after all door areas are totaled.
 
 ## Quick local start
 
@@ -40,14 +39,23 @@ The first startup creates the database, loads the verified current rates and cho
 
 ## Deploy through Portainer
 
-### Option A: Portainer Git stack
+### Option A: Portainer Git stack (recommended)
 
-Place this project in a private Git repository, then create a Portainer stack using **Repository** as the build method and `compose.yaml` as the compose path. Define these environment variables in Portainer:
+This repository includes `docker-compose.yml`, ready for Portainer to build directly from GitHub:
+
+1. In Portainer, open **Stacks**, select **Add stack**, then choose **Repository**.
+2. Enter `https://github.com/Markspawn/Millage-Calc` as the repository URL.
+3. Because the repository is private, enable repository authentication and provide a GitHub personal access token with read access to the repository.
+4. Set **Compose path** to `docker-compose.yml`.
+5. Add the environment variables listed below and deploy the stack.
+
+Environment variables:
 
 - `SECRET_KEY`: a long random value
 - `ADMIN_USERNAME`: initial administrator username
 - `ADMIN_PASSWORD`: initial administrator password of at least 12 characters
 - `GOOGLE_MAPS_API_KEY`: optional; leave blank to use manual mileage
+- `GARAGE_TOOLS_PORT`: optional host port; defaults to `8090`
 
 Portainer will build the image from the repository and retain the SQLite database in the `garage_tools_data` volume.
 
@@ -78,6 +86,8 @@ Create a Google Maps Platform key with the **Routes API** enabled. Restrict the 
 
 Without a key, users can enter the verified one-way mileage manually and all pricing continues to work.
 
+After deployment, open **Admin → Mileage rules**, enter the maximum loaded height, width, total truck-and-trailer length, and loaded weight for the normal delivery fleet, then enable **Use large-truck restrictions**. Automatic mileage requests will send that vehicle profile to Google so routes account for known dimensional, weight, and trucking restrictions. Always treat the result as a planning aid: drivers remain responsible for signs, temporary closures, permits, and dispatch instructions.
+
 ## Backups and updates
 
 The complete persistent state is stored in the Docker volume at `/data/garage_tools.db`. Back up that file or the `garage_tools_data` volume before upgrades.
@@ -99,4 +109,3 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 pytest -q
 ```
-

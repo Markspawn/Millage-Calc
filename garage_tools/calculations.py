@@ -68,6 +68,7 @@ def calculate_job(payload: dict) -> dict:
             total_standard_sqft += sqft
 
         opener_total = Decimal("0")
+        opener_price = Decimal("0")
         opener_name = "None"
         opener_qty = decimal_value(door.get("opener_quantity", 0), f"Door {index} opener quantity")
         if door.get("opener_id") and opener_qty:
@@ -75,9 +76,11 @@ def calculate_job(payload: dict) -> dict:
             if not opener:
                 raise CalculationError(f"Door {index} has an unavailable opener.")
             opener_name = opener.name
-            opener_total = opener_qty * opener.price
+            opener_price = Decimal(str(opener.price))
+            opener_total = opener_qty * opener_price
 
         flat_rates = []
+        flat_rate_items = []
         flat_total = Decimal("0")
         raw_flat_ids = door.get("flat_rate_ids") or []
         if raw_flat_ids:
@@ -85,12 +88,17 @@ def calculate_job(payload: dict) -> dict:
                 flat_ids = set(int(value) for value in raw_flat_ids)
             except (TypeError, ValueError):
                 raise CalculationError(f"Door {index} has an invalid flat-rate option.")
-            options = FlatRateOption.query.filter(FlatRateOption.id.in_(flat_ids), FlatRateOption.active.is_(True)).all()
+            options = FlatRateOption.query.filter(
+                FlatRateOption.id.in_(flat_ids),
+                FlatRateOption.active.is_(True),
+            ).order_by(FlatRateOption.sort_order, FlatRateOption.name).all()
             if len(options) != len(flat_ids):
                 raise CalculationError(f"Door {index} has an unavailable flat-rate option.")
             for option in options:
                 flat_rates.append(option.name)
-                flat_total += option.price
+                option_price = Decimal(str(option.price))
+                flat_rate_items.append({"name": option.name, "price": float(money(option_price))})
+                flat_total += option_price
 
         rate = Decimal(str(installer.rate_for(
             pricing_type,
@@ -112,8 +120,10 @@ def calculate_job(payload: dict) -> dict:
             "installation_total": float(money(installation_total)),
             "opener_name": opener_name,
             "opener_quantity": float(opener_qty),
+            "opener_price": float(money(opener_price)),
             "opener_total": float(money(opener_total)),
             "flat_rates": flat_rates,
+            "flat_rate_items": flat_rate_items,
             "flat_rate_total": float(money(flat_total)),
             "line_total": float(line_total),
         })

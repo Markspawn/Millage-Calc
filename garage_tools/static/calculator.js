@@ -189,7 +189,9 @@
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.error || "Mileage lookup failed.");
       document.getElementById("miles").value = data.miles.toFixed(1);
-      status.textContent = `${data.miles.toFixed(1)} one-way miles`;
+      status.textContent = data.route_type === "truck"
+        ? `${data.miles.toFixed(1)} one-way miles · large-truck route`
+        : `${data.miles.toFixed(1)} one-way miles · standard vehicle route`;
       scheduleLiveCalculate();
     } catch (error) {
       status.textContent = error.message;

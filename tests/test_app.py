@@ -1,4 +1,6 @@
-from garage_tools.models import FlatRateOption, Installer, MileageSettings, Opener
+from unittest.mock import Mock, patch
+
+from garage_tools.models import FlatRateOption, Installer, Location, MileageSettings, Opener
 
 
 def test_login_required(client):
@@ -124,6 +126,50 @@ def test_admin_can_update_mileage_rules(app, logged_in_client):
         assert float(settings.band_2_limit) == 145.0
         assert float(settings.gdim_start_miles) == 210.0
         assert float(settings.gdim_rate) == 7.25
+
+
+def test_admin_can_enable_truck_routing(app, logged_in_client):
+    response = logged_in_client.post("/admin/mileage-settings/save", data={
+        "band_1_limit": "100", "band_2_limit": "150",
+        "gdim_start_miles": "205", "gdim_rate": "6",
+        "truck_routing_enabled": "on", "truck_height_feet": "13.5",
+        "truck_width_feet": "8.5", "truck_length_feet": "65",
+        "truck_weight_pounds": "80000",
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        settings = MileageSettings.query.one()
+        assert settings.truck_routing_enabled is True
+        assert float(settings.truck_height_feet) == 13.5
+
+
+def test_distance_uses_admin_truck_profile(app, logged_in_client):
+    with app.app_context():
+        settings = MileageSettings.query.one()
+        settings.truck_routing_enabled = True
+        settings.truck_height_feet = 13.5
+        settings.truck_width_feet = 8.5
+        settings.truck_length_feet = 65
+        settings.truck_weight_pounds = 80000
+        location_id = Location.query.first().id
+        from garage_tools.extensions import db
+        db.session.commit()
+    app.config["GOOGLE_MAPS_API_KEY"] = "test-key"
+    fake_response = Mock()
+    fake_response.raise_for_status.return_value = None
+    fake_response.json.return_value = {"routes": [{"distanceMeters": 160934.4}]}
+    with patch("garage_tools.routes.requests.post", return_value=fake_response) as post:
+        response = logged_in_client.post("/api/distance", json={
+            "location_id": location_id, "street": "100 Main St",
+            "city": "Nashville", "state": "TN", "zip_code": "37201",
+        })
+    assert response.status_code == 200
+    assert response.get_json()["route_type"] == "truck"
+    vehicle = post.call_args.kwargs["json"]["routeModifiers"]["vehicleInfo"]
+    assert vehicle == {
+        "totalHeightMm": "4115", "totalWidthMm": "2591",
+        "totalLengthMm": "19812", "totalWeightKg": "36287",
+    }
 
 
 def test_admin_rate_change_updates_calculation(app, logged_in_client):

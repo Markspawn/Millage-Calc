@@ -82,6 +82,7 @@ def calculator():
     openers = Opener.query.filter_by(active=True).order_by(Opener.sort_order, Opener.name).all()
     flat_rates = FlatRateOption.query.filter_by(active=True).order_by(FlatRateOption.sort_order, FlatRateOption.name).all()
     field_options = active_options()
+    mileage_settings = MileageSettings.query.first()
     return render_template(
         "calculator.html",
         locations=Location.query.filter_by(active=True).order_by(Location.name).all(),
@@ -95,6 +96,7 @@ def calculator():
             "field_options": field_options,
         },
         maps_enabled=bool(current_app.config.get("GOOGLE_MAPS_API_KEY")),
+        truck_routing_enabled=bool(mileage_settings and mileage_settings.truck_routing_enabled),
     )
 
 
@@ -125,6 +127,8 @@ def api_distance():
     if len(destination) < 8:
         return jsonify(ok=False, error="Enter a complete customer address."), 400
 
+    settings = MileageSettings.query.first()
+    truck_routing = bool(settings and settings.truck_routing_enabled)
     body = {
         "origin": {"address": location.full_address},
         "destination": {"address": destination},
@@ -132,6 +136,19 @@ def api_distance():
         "routingPreference": "TRAFFIC_UNAWARE",
         "units": "IMPERIAL",
     }
+    if truck_routing:
+        truck_values = (
+            settings.truck_height_feet, settings.truck_width_feet,
+            settings.truck_length_feet, settings.truck_weight_pounds,
+        )
+        if any(value is None or Decimal(str(value)) <= 0 for value in truck_values):
+            return jsonify(ok=False, error="Truck routing is enabled, but the admin truck profile is incomplete."), 503
+        body["routeModifiers"] = {"vehicleInfo": {
+            "totalHeightMm": str(round(float(settings.truck_height_feet) * 304.8)),
+            "totalWidthMm": str(round(float(settings.truck_width_feet) * 304.8)),
+            "totalLengthMm": str(round(float(settings.truck_length_feet) * 304.8)),
+            "totalWeightKg": str(round(float(settings.truck_weight_pounds) * 0.45359237)),
+        }}
     try:
         response = requests.post(
             "https://routes.googleapis.com/directions/v2:computeRoutes",
@@ -147,7 +164,10 @@ def api_distance():
         data = response.json()
         meters = data["routes"][0]["distanceMeters"]
         miles = round(float(meters) / 1609.344, 1)
-        return jsonify(ok=True, miles=miles, origin=location.full_address, destination=destination)
+        return jsonify(
+            ok=True, miles=miles, origin=location.full_address, destination=destination,
+            route_type="truck" if truck_routing else "standard",
+        )
     except (requests.RequestException, KeyError, IndexError, TypeError, ValueError):
         current_app.logger.exception("Distance lookup failed")
         return jsonify(ok=False, error="Mileage lookup failed. Verify the address or enter mileage manually."), 502
@@ -245,6 +265,19 @@ def save_mileage_settings():
         settings.band_2_limit = band_2_limit
         settings.gdim_start_miles = gdim_start_miles
         settings.gdim_rate = form_decimal("gdim_rate")
+        settings.truck_routing_enabled = request.form.get("truck_routing_enabled") == "on"
+        truck_fields = {
+            "truck_height_feet": "Truck height",
+            "truck_width_feet": "Truck width",
+            "truck_length_feet": "Truck length",
+            "truck_weight_pounds": "Truck loaded weight",
+        }
+        for field, label in truck_fields.items():
+            raw_value = request.form.get(field, "").strip()
+            value = form_decimal(field) if raw_value else None
+            if settings.truck_routing_enabled and (value is None or value <= 0):
+                raise ValueError(f"{label} is required when truck-safe routing is enabled.")
+            setattr(settings, field, value)
         db.session.add(settings)
         return save_and_redirect("Mileage rules saved.", "#mileage-rules")
     except ValueError as exc:

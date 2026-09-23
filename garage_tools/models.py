@@ -82,6 +82,11 @@ class MileageSettings(db.Model):
     band_2_limit = db.Column(db.Numeric(6, 1), nullable=False, default=150)
     gdim_start_miles = db.Column(db.Numeric(6, 1), nullable=False, default=205)
     gdim_rate = db.Column(db.Numeric(10, 2), nullable=False, default=6)
+    truck_routing_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    truck_height_feet = db.Column(db.Numeric(6, 2), nullable=True)
+    truck_width_feet = db.Column(db.Numeric(6, 2), nullable=True)
+    truck_length_feet = db.Column(db.Numeric(6, 2), nullable=True)
+    truck_weight_pounds = db.Column(db.Numeric(10, 0), nullable=True)
 
 
 class Opener(db.Model):
@@ -108,4 +113,3 @@ class FieldOption(db.Model):
     active = db.Column(db.Boolean, nullable=False, default=True)
 
     __table_args__ = (db.UniqueConstraint("category", "value"),)
-

@@ -7,8 +7,10 @@ A modern, self-contained replacement for the Summertown Metals garage-door insta
 - Responsive garage-door trip and installer-pricing calculator
 - Server-validated totals using `Decimal` currency math
 - One-way mileage tiers for standard and drum-door pricing
+- Per-door red iron sectional and drum rates
 - Adjustable installer minimum square footage
 - Adjustable openers and flat-rate add-ons
+- Replacement tasks, dry-run fees, and special-service trip fees
 - Administrator-managed locations and dropdown options
 - Standard-user and administrator accounts
 - Google Routes API mileage with an admin-defined large-truck profile and manual-mileage fallback
@@ -18,9 +20,17 @@ A modern, self-contained replacement for the Summertown Metals garage-door insta
 
 ## Calculation rules carried over
 
-`quantity × width × height × applicable installer rate + openers + flat-rate add-ons`
+For installation: `quantity × width × height × applicable installer rate + openers + flat-rate add-ons + selected service work`.
+
+For replacement/repair work, the base installation amount is omitted. A full panel set pays 75% of the applicable installation amount, insulation pays by door area, and other selected tasks pay their flat rate times task quantity. A dry run or service trip can be entered without a door line. The calculator rejects separate header or furring charges with high lift/pitch track, where those tasks are already included.
+
+Red iron is selected per door independently of the named installer. The legacy “Red Iron install” installer record remains in the database for compatibility but is hidden from the calculator. Its historical rate values are separate from the new editable red iron schedule under **Admin → Special pricing**.
 
 Mileage is one-way. A zero-mile trip is placed in the 0–100 tier instead of producing a zero-dollar invoice. Minimum square footage is applied to the job after all door areas are totaled.
+
+GDIM continues to use the existing **Admin → Mileage rules** settings: it starts at 205 miles by default and charges all one-way loaded miles at $6.00, once for jobs with an installation. John-Mark confirmed $6.00 as the current rate on September 29, 2026; the February 2025 sheet's $5.50 figure is superseded. Replacement-only and trip-only jobs omit the installation mileage and minimum-square-foot charges.
+
+The new pricing rules are seeded into a separate table on startup; existing rates and administrator edits are retained. Back up the SQLite volume before deployment.
 
 ## Quick local start
 

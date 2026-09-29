@@ -55,9 +55,15 @@
     </section>
 
     <section class="panel">
-      <div class="section-heading"><span class="section-number">02</span><div><h2>Door details</h2><p>Add each door and any paid options</p></div></div>
+      <div class="section-heading"><span class="section-number">02</span><div><h2>Door details</h2><p>Choose installation or replacement work for each door</p></div></div>
       <div id="door-list" class="door-list"></div>
       <button id="add-door" class="button button-ghost" type="button">＋ Add another door</button>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading"><span class="section-number">★</span><div><h2>Trip charge</h2><p>Dry runs and special service trips can be entered without a door line</p></div></div>
+      <label>Trip type<select id="trip-fee-code"><option value="">None</option>{% for rule in pricing_rules if rule.basis == 'trip' %}<option value="{{ rule.code }}">{{ rule.name }} · ${{ '%.2f'|format(rule.price) }}</option>{% endfor %}</select></label>
+      <p class="field-hint">A dry run applies only when job-site conditions prevent installation. Verify the door, color, track and parts first.</p>
     </section>
 
     <section class="panel">
@@ -81,6 +87,7 @@
       <div><dt>Total door area</dt><dd id="summary-sqft">—</dd></div>
       <div id="minimum-row" class="hidden"><dt>Minimum adjustment</dt><dd id="summary-minimum">—</dd></div>
       <div id="gdim-row" class="hidden"><dt>GDIM loaded mileage</dt><dd id="summary-gdim">—</dd></div>
+      <div id="trip-row" class="hidden"><dt id="summary-trip-name">Trip fee</dt><dd id="summary-trip">—</dd></div>
     </dl>
     <div id="line-summary" class="line-summary"></div>
     <button id="calculate-button" class="button button-primary button-block" type="button">Calculate total</button>
@@ -97,4 +104,4 @@
 
 <script id="calculator-data" type="application/json">{{ calculator_data|tojson }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='calculator.js', v='20260923-concrete-pricing-font') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='calculator.js', v='20260929-pricing') }}"></script>{% endblock %}

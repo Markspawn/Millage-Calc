@@ -26,6 +26,9 @@
   const flatRateOptions = config.flat_rates.map(item => `
     <label class="choice-chip"><input type="checkbox" value="${item.id}"><span>${escapeHtml(item.name)} <small>${money.format(item.price)}</small></span></label>
   `).join("");
+  const serviceOptions = config.service_rules.map(item => `
+    <div class="service-choice"><input type="checkbox" class="service-selected" value="${escapeHtml(item.code)}" aria-label="Apply ${escapeHtml(item.name)}"><span>${escapeHtml(item.name)} <small>${item.basis === "fraction" ? `${item.price * 100}% of install` : `${money.format(item.price)}${item.basis === "sqft" ? "/sq. ft." : ""}`}</small>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ""}</span><input class="service-quantity" type="number" min="1" step="1" value="1" aria-label="${escapeHtml(item.name)} quantity"></div>
+  `).join("");
 
   function setAlert(message = "") {
     alertBox.textContent = message;
@@ -46,15 +49,18 @@
         <label>Height<input class="door-height" type="number" min="0.1" step="0.1" value="${escapeHtml(defaults.height || "")}" required><span class="field-hint">Feet</span></label>
         <label class="span-2">Door style<select class="door-style">${selectOptions("door_style")}</select></label>
         <label>Pricing type<select class="pricing-type"><option>Standard</option><option>Drum Door</option></select></label>
+        <label>Work type<select class="work-type"><option value="install">New installation</option><option value="replacement">Replacement / repair</option></select></label>
+        <label class="check"><input class="red-iron" type="checkbox"> Red iron rates</label>
         <label>Color<select class="door-color">${selectOptions("color")}</select></label>
         <label>Insulation<select class="door-insulation">${selectOptions("insulation")}</select></label>
         <label>Windows<select class="door-window">${selectOptions("window")}</select></label>
         <label>Opener quantity<input class="opener-quantity" type="number" min="0" step="1" value="0"></label>
         <label class="span-2">Opener<select class="opener-id"><option value="">None</option>${openerOptions}</select></label>
         <fieldset class="span-all"><legend>Flat-rate add-ons</legend><div class="choice-row">${flatRateOptions || '<span class="muted">No active add-ons</span>'}</div></fieldset>
+        <fieldset class="span-all"><legend>Replacement and service work</legend><p class="field-hint">Replacement work omits the base new-install charge. Enter the number of each task performed.</p><div class="service-grid">${serviceOptions}</div></fieldset>
       </div>`;
     card.querySelector(".remove-door").addEventListener("click", () => {
-      if (doorList.children.length === 1) return;
+      if (doorList.children.length === 1 && !document.getElementById("trip-fee-code").value) return;
       card.remove();
       renumberDoors();
       scheduleLiveCalculate();
@@ -67,7 +73,7 @@
   function renumberDoors() {
     [...doorList.children].forEach((card, index) => {
       card.querySelector(".door-number").textContent = String(index + 1).padStart(2, "0");
-      card.querySelector(".remove-door").disabled = doorList.children.length === 1;
+      card.querySelector(".remove-door").disabled = doorList.children.length === 1 && !document.getElementById("trip-fee-code").value;
     });
   }
 
@@ -78,12 +84,18 @@
       height: card.querySelector(".door-height").value,
       door_style: card.querySelector(".door-style").value,
       pricing_type: card.querySelector(".pricing-type").value,
+      work_type: card.querySelector(".work-type").value,
+      red_iron: card.querySelector(".red-iron").checked,
       color: card.querySelector(".door-color").value,
       insulation: card.querySelector(".door-insulation").value,
       window: card.querySelector(".door-window").value,
       opener_quantity: card.querySelector(".opener-quantity").value || 0,
       opener_id: card.querySelector(".opener-id").value ? Number(card.querySelector(".opener-id").value) : null,
       flat_rate_ids: [...card.querySelectorAll('.choice-chip input:checked')].map(input => Number(input.value)),
+      services: [...card.querySelectorAll('.service-choice')].filter(row => row.querySelector('.service-selected').checked).map(row => ({
+        code: row.querySelector('.service-selected').value,
+        quantity: row.querySelector('.service-quantity').value,
+      })),
     };
   }
 
@@ -92,6 +104,7 @@
     return {
       installer_id: Number(document.getElementById("installer-id").value),
       miles: document.getElementById("miles").value,
+      trip_fee_code: document.getElementById("trip-fee-code").value,
       doors: [...doorList.children].map(doorPayload),
       job: {
         date: document.getElementById("job-date").value,
@@ -153,6 +166,9 @@
     document.getElementById("summary-gdim").textContent = result.gdim_total
       ? `${result.gdim_miles.toFixed(1)} mi × ${money.format(result.gdim_rate)} = ${money.format(result.gdim_total)}`
       : "—";
+    document.getElementById("trip-row").classList.toggle("hidden", !result.trip_fee_total);
+    document.getElementById("summary-trip-name").textContent = result.trip_fee_name || "Trip fee";
+    document.getElementById("summary-trip").textContent = money.format(result.trip_fee_total);
     const summary = document.getElementById("line-summary");
     summary.innerHTML = "";
     result.lines.forEach((line, index) => {
@@ -202,6 +218,7 @@
 
   document.getElementById("job-date").valueAsDate = new Date();
   document.getElementById("add-door").addEventListener("click", () => addDoor());
+  document.getElementById("trip-fee-code").addEventListener("change", renumberDoors);
   document.getElementById("distance-button").addEventListener("click", calculateDistance);
   document.getElementById("calculate-button").addEventListener("click", () => calculate());
   document.getElementById("print-button").addEventListener("click", async () => {

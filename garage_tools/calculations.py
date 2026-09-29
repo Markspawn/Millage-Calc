@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
-from .models import FlatRateOption, Installer, MileageSettings, Opener
+from .models import FlatRateOption, Installer, MileageSettings, Opener, PricingRule
 
 
 MONEY = Decimal("0.01")
@@ -48,20 +48,36 @@ def calculate_job(payload: dict) -> dict:
     gdim_start_miles = Decimal(str(mileage_settings.gdim_start_miles))
     gdim_rate = Decimal(str(mileage_settings.gdim_rate))
     doors = payload.get("doors") or []
-    if not doors:
-        raise CalculationError("Add at least one door.")
+    rules = {rule.code: rule for rule in PricingRule.query.all()}
+    trip_code = payload.get("trip_fee_code") or ""
+    if trip_code not in ("", "dry_run", "service"):
+        raise CalculationError("Choose a valid trip fee.")
+    if not doors and not trip_code:
+        raise CalculationError("Add a door or choose a dry run/service trip.")
+    if trip_code == "dry_run" and any(door.get("work_type", "install") == "install" for door in doors):
+        raise CalculationError("A dry run cannot include a new installation.")
 
     line_results = []
     total = Decimal("0")
     total_standard_sqft = Decimal("0")
     total_drum_sqft = Decimal("0")
+    install_sqft = Decimal("0")
+    service_codes = {"furring", "headers", "faulty_opener", "spring", "panel_set", "panel", "insulation"}
 
     for index, door in enumerate(doors, start=1):
         quantity = decimal_value(door.get("quantity"), f"Door {index} quantity", Decimal("1"))
         width = decimal_value(door.get("width"), f"Door {index} width", Decimal("0.01"))
         height = decimal_value(door.get("height"), f"Door {index} height", Decimal("0.01"))
         pricing_type = "Drum Door" if door.get("pricing_type") == "Drum Door" else "Standard"
+        if door.get("pricing_type") not in ("Standard", "Drum Door", None):
+            raise CalculationError(f"Door {index} has an invalid pricing type.")
+        work_type = door.get("work_type", "install")
+        if work_type not in ("install", "replacement"):
+            raise CalculationError(f"Door {index} has an invalid work type.")
+        red_iron = door.get("red_iron") is True
         sqft = quantity * width * height
+        if work_type == "install":
+            install_sqft += sqft
         if pricing_type == "Drum Door":
             total_drum_sqft += sqft
         else:
@@ -82,6 +98,7 @@ def calculate_job(payload: dict) -> dict:
         flat_rates = []
         flat_rate_items = []
         flat_total = Decimal("0")
+        options = []
         raw_flat_ids = door.get("flat_rate_ids") or []
         if raw_flat_ids:
             try:
@@ -100,15 +117,39 @@ def calculate_job(payload: dict) -> dict:
                 flat_rate_items.append({"name": option.name, "price": float(money(option_price))})
                 flat_total += option_price
 
-        rate = Decimal(str(installer.rate_for(
-            pricing_type,
-            float(miles),
-            float(band_1_limit),
-            float(band_2_limit),
-            float(gdim_start_miles),
-        )))
-        installation_total = sqft * rate
-        line_total = money(installation_total + opener_total + flat_total)
+        if red_iron:
+            prefix = "red_drum" if pricing_type == "Drum Door" else "red_standard"
+            suffix = "0_100" if miles < band_1_limit else "101_150" if miles < band_2_limit else "151_200" if miles < gdim_start_miles else "201_plus"
+            rate = rules[f"{prefix}_{suffix}"].price
+        else:
+            rate = installer.rate_for(
+                pricing_type, float(miles), float(band_1_limit), float(band_2_limit), float(gdim_start_miles),
+            )
+        installation_total = sqft * rate if work_type == "install" else Decimal("0")
+        services = []
+        service_total = Decimal("0")
+        seen_codes = set()
+        for selected in door.get("services") or []:
+            code = selected.get("code") if isinstance(selected, dict) else None
+            if code not in service_codes or code in seen_codes:
+                raise CalculationError(f"Door {index} has an invalid or duplicate service option.")
+            seen_codes.add(code)
+            if code in ("furring", "headers") and any(option.name in ("High Lift", "Pitch Track") for option in options):
+                raise CalculationError(f"Door {index}: header/furring work is included with high lift or pitch track.")
+            units = decimal_value(selected.get("quantity"), f"Door {index} {code} quantity", Decimal("1"))
+            if units != units.to_integral_value():
+                raise CalculationError(f"Door {index} {code} quantity must be a whole number.")
+            rule = rules[code]
+            if rule.basis == "fraction":
+                charge = units * width * height * rate * rule.price
+            elif rule.basis == "sqft":
+                charge = units * width * height * rule.price
+            else:
+                charge = units * rule.price
+            charge = money(charge)
+            service_total += charge
+            services.append({"name": rule.name, "quantity": int(units), "total": float(charge), "note": rule.note})
+        line_total = money(installation_total + opener_total + flat_total + service_total)
         total += line_total
         line_results.append({
             "quantity": display_number(quantity),
@@ -116,6 +157,8 @@ def calculate_job(payload: dict) -> dict:
             "height": display_number(height),
             "square_feet": float(sqft),
             "pricing_type": pricing_type,
+            "work_type": work_type,
+            "red_iron": red_iron,
             "rate": float(rate),
             "installation_total": float(money(installation_total)),
             "opener_name": opener_name,
@@ -125,14 +168,16 @@ def calculate_job(payload: dict) -> dict:
             "flat_rates": flat_rates,
             "flat_rate_items": flat_rate_items,
             "flat_rate_total": float(money(flat_total)),
+            "services": services,
+            "service_total": float(service_total),
             "line_total": float(line_total),
         })
 
     actual_sqft = total_standard_sqft + total_drum_sqft
     minimum_adjustment = Decimal("0")
     minimum_sqft = Decimal(str(installer.minimum_sqft or 0))
-    if minimum_sqft and actual_sqft < minimum_sqft:
-        missing_sqft = minimum_sqft - actual_sqft
+    if install_sqft and minimum_sqft and install_sqft < minimum_sqft:
+        missing_sqft = minimum_sqft - install_sqft
         minimum_rate = Decimal(str(installer.rate_for(
             "Standard",
             float(miles),
@@ -143,9 +188,11 @@ def calculate_job(payload: dict) -> dict:
         minimum_adjustment = money(missing_sqft * minimum_rate)
         total += minimum_adjustment
 
-    gdim_miles = miles if miles >= gdim_start_miles else Decimal("0")
+    gdim_miles = miles if install_sqft and miles >= gdim_start_miles else Decimal("0")
     gdim_total = money(gdim_miles * gdim_rate)
     total += gdim_total
+    trip_fee_total = rules[trip_code].price if trip_code else Decimal("0")
+    total += trip_fee_total
 
     return {
         "installer": installer.name,
@@ -154,6 +201,9 @@ def calculate_job(payload: dict) -> dict:
         "gdim_miles": float(gdim_miles),
         "gdim_rate": float(gdim_rate),
         "gdim_total": float(gdim_total),
+        "trip_fee_name": rules[trip_code].name if trip_code else "",
+        "trip_fee_note": rules[trip_code].note if trip_code else "",
+        "trip_fee_total": float(trip_fee_total),
         "actual_square_feet": float(actual_sqft),
         "minimum_square_feet": float(minimum_sqft),
         "minimum_adjustment": float(minimum_adjustment),

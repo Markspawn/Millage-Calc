@@ -1,10 +1,35 @@
 from decimal import Decimal
 
 from .extensions import db
-from .models import FieldOption, FlatRateOption, Installer, Location, MileageSettings, Opener, User
+from .models import FieldOption, FlatRateOption, Installer, Location, MileageSettings, Opener, PricingRule, User
+
+
+PRICING_RULES = [
+    ("red_standard_0_100", "Red iron sectional · under 100 mi", "4.50", "rate", ""),
+    ("red_standard_101_150", "Red iron sectional · 100–150 mi", "4.75", "rate", ""),
+    ("red_standard_151_200", "Red iron sectional · 150–205 mi", "5.25", "rate", ""),
+    ("red_standard_201_plus", "Red iron sectional · GDIM band", "5.25", "rate", ""),
+    ("red_drum_0_100", "Red iron drum · under 100 mi", "5.25", "rate", ""),
+    ("red_drum_101_150", "Red iron drum · 100–150 mi", "5.50", "rate", ""),
+    ("red_drum_151_200", "Red iron drum · 150–205 mi", "6.00", "rate", ""),
+    ("red_drum_201_plus", "Red iron drum · GDIM band", "6.00", "rate", ""),
+    ("furring", "Furring out both sides", "25", "flat", "Full boards only; no blocks or post mount covers."),
+    ("headers", "Install headers", "25", "flat", "Full boards only. High lift/pitch track header work is already included."),
+    ("faulty_opener", "Replace faulty opener", "125", "flat", "Outside installer warranty. Photo, office notification, and manufacturer warranty number required."),
+    ("spring", "Replace incorrect/defective spring", "50", "flat", "Manufacturer issue."),
+    ("panel_set", "Full set of panels", "0.75", "fraction", "75% of the applicable door installation fee."),
+    ("panel", "Swap panel outside installer warranty", "100", "flat", "For example, swap to a glass panel."),
+    ("insulation", "Replace/add insulation", "1", "sqft", "Per square foot of door area."),
+    ("dry_run", "Dry run", "100", "trip", "Only when job-site conditions prevent installation; verify door, color, track, and parts first."),
+    ("service", "Special service trip", "100", "trip", "For a problem not caused by this installer; may be back billed."),
+]
 
 
 def seed_defaults(admin_username: str | None, admin_password: str | None) -> None:
+    existing_rules = {rule.code for rule in PricingRule.query.all()}
+    for order, (code, name, price, basis, note) in enumerate(PRICING_RULES):
+        if code not in existing_rules:
+            db.session.add(PricingRule(code=code, name=name, price=Decimal(price), basis=basis, note=note, sort_order=order))
     if admin_username and admin_password and not User.query.filter_by(username=admin_username).first():
         if len(admin_password) < 12:
             raise RuntimeError("ADMIN_PASSWORD must be at least 12 characters.")

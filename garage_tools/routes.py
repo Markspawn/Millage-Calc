@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .calculations import CalculationError, calculate_job
 from .extensions import db
-from .models import FieldOption, FlatRateOption, Installer, Location, MileageSettings, Opener, User
+from .models import FieldOption, FlatRateOption, Installer, Location, MileageSettings, Opener, PricingRule, User
 
 
 bp = Blueprint("main", __name__)
@@ -81,18 +81,21 @@ def active_options() -> dict:
 def calculator():
     openers = Opener.query.filter_by(active=True).order_by(Opener.sort_order, Opener.name).all()
     flat_rates = FlatRateOption.query.filter_by(active=True).order_by(FlatRateOption.sort_order, FlatRateOption.name).all()
+    pricing_rules = PricingRule.query.order_by(PricingRule.sort_order).all()
     field_options = active_options()
     mileage_settings = MileageSettings.query.first()
     return render_template(
         "calculator.html",
         locations=Location.query.filter_by(active=True).order_by(Location.name).all(),
-        installers=Installer.query.filter_by(active=True).order_by(Installer.name).all(),
+        installers=Installer.query.filter(Installer.active.is_(True), Installer.name != "Red Iron install").order_by(Installer.name).all(),
         openers=openers,
         flat_rates=flat_rates,
+        pricing_rules=pricing_rules,
         field_options=field_options,
         calculator_data={
             "openers": [{"id": row.id, "name": row.name, "price": float(row.price)} for row in openers],
             "flat_rates": [{"id": row.id, "name": row.name, "price": float(row.price)} for row in flat_rates],
+            "service_rules": [{"code": row.code, "name": row.name, "price": float(row.price), "basis": row.basis, "note": row.note} for row in pricing_rules if row.basis in ("flat", "fraction", "sqft")],
             "field_options": field_options,
         },
         maps_enabled=bool(current_app.config.get("GOOGLE_MAPS_API_KEY")),
@@ -197,6 +200,7 @@ def admin():
         locations=Location.query.order_by(Location.name).all(),
         openers=Opener.query.order_by(Opener.sort_order, Opener.name).all(),
         flat_rates=FlatRateOption.query.order_by(FlatRateOption.sort_order, FlatRateOption.name).all(),
+        pricing_rules=PricingRule.query.order_by(PricingRule.sort_order).all(),
         options_by_category=options_by_category,
         category_labels=CATEGORY_LABELS,
         users=User.query.order_by(User.username).all(),
@@ -212,6 +216,22 @@ def form_decimal(name: str, default: str = "0") -> Decimal:
     if not value.is_finite() or value < 0:
         raise ValueError(f"{name.replace('_', ' ').title()} cannot be negative.")
     return value
+
+
+@bp.route("/admin/pricing-rules/save", methods=["POST"])
+@admin_required
+def save_pricing_rule():
+    rule = db.session.get(PricingRule, request.form.get("id", type=int))
+    if rule is None:
+        flash("Pricing rule not found.", "danger")
+        return redirect(url_for("main.admin") + "#pricing-rules")
+    try:
+        rule.price = form_decimal("price")
+        return save_and_redirect("Pricing rule saved.", "#pricing-rules")
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+        return redirect(url_for("main.admin") + "#pricing-rules")
 
 
 def save_and_redirect(message: str, anchor: str):

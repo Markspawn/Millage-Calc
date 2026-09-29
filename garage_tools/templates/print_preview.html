@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Installer Sheet · {{ job.get('invoice', '') }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260923-concrete-pricing-font') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260929-pricing') }}">
   <style>
     /* Keep copy visibility correct even if a browser has an older stylesheet cached. */
     .crew-copy-only { display: none !important; }
@@ -33,17 +33,20 @@
     </section>
     <table class="print-table"><thead><tr><th>Qty</th><th>Size</th><th>Style</th><th>Color / Insulation</th><th>Windows</th><th>Opener</th><th>Add-ons</th></tr></thead><tbody>
       {% for door in doors %}{% set line = result.lines[loop.index0] %}
-      <tr class="door-detail-row"><td>{{ door.quantity }}</td><td>{{ door.width }}′ × {{ door.height }}′</td><td>{{ door.door_style }}<small>{{ line.pricing_type }}</small></td><td>{{ door.color }}<small>{{ door.insulation }}</small></td><td>{{ door.window }}</td><td>{{ line.opener_name }}{% if line.opener_name != 'None' and line.opener_quantity %}<small>Qty {{ line.opener_quantity|int }}</small>{% endif %}</td><td>{{ line.flat_rates|join(', ') or '—' }}</td></tr>
-      <tr class="pricing-breakdown-row pricing-only internal-copy-only"><td colspan="7"><div class="price-breakdown">
-        <div class="price-component"><span>{{ line.pricing_type }} installation</span><strong>{{ '%.1f'|format(line.square_feet) }} sq. ft. × ${{ '%.2f'|format(line.rate) }} = ${{ '%.2f'|format(line.installation_total) }}</strong></div>
-        {% if line.opener_name != 'None' and line.opener_quantity %}<div class="price-component"><span>{{ line.opener_name }}</span><strong>{{ line.opener_quantity|int }} × ${{ '%.2f'|format(line.opener_price) }} each = ${{ '%.2f'|format(line.opener_total) }}</strong></div>{% endif %}
-        {% for item in line.flat_rate_items %}<div class="price-component"><span>{{ item.name }} add-on</span><strong>${{ '%.2f'|format(item.price) }}</strong></div>{% endfor %}
-        <div class="price-component price-component-total"><span>Door {{ loop.index }} total</span><strong>${{ '%.2f'|format(line.line_total) }}</strong></div>
-      </div></td></tr>
+      <tr class="door-detail-row"><td>{{ door.quantity }}</td><td>{{ door.width }}′ × {{ door.height }}′</td><td>{{ door.door_style }}<small>{{ 'Red iron ' if line.red_iron else '' }}{{ line.pricing_type }} · {{ 'Replacement/repair' if line.work_type == 'replacement' else 'New install' }}</small></td><td>{{ door.color }}<small>{{ door.insulation }}</small></td><td>{{ door.window }}</td><td>{{ line.opener_name }}{% if line.opener_name != 'None' and line.opener_quantity %}<small>Qty {{ line.opener_quantity|int }}</small>{% endif %}</td><td>{{ line.flat_rates|join(', ') or '—' }}{% for service in line.services %}<small>{{ service.name }} × {{ service.quantity }}</small>{% endfor %}</td></tr>
       {% endfor %}
     </tbody></table>
+    {% for line in result.lines %}<section class="pricing-breakdown pricing-only internal-copy-only"><div class="price-breakdown">
+      {% if line.work_type == 'install' %}<div class="price-component"><span>{{ 'Red iron ' if line.red_iron else '' }}{{ line.pricing_type }} installation</span><strong>{{ '%.1f'|format(line.square_feet) }} sq. ft. × ${{ '%.2f'|format(line.rate) }} = ${{ '%.2f'|format(line.installation_total) }}</strong></div>{% endif %}
+      {% if line.opener_name != 'None' and line.opener_quantity %}<div class="price-component"><span>{{ line.opener_name }}</span><strong>{{ line.opener_quantity|int }} × ${{ '%.2f'|format(line.opener_price) }} each = ${{ '%.2f'|format(line.opener_total) }}</strong></div>{% endif %}
+      {% for item in line.flat_rate_items %}<div class="price-component"><span>{{ item.name }} add-on</span><strong>${{ '%.2f'|format(item.price) }}</strong></div>{% endfor %}
+      {% for service in line.services %}<div class="price-component"><span>{{ service.name }} × {{ service.quantity }}</span><strong>${{ '%.2f'|format(service.total) }}</strong></div>{% endfor %}
+      <div class="price-component price-component-total"><span>Door {{ loop.index }} total</span><strong>${{ '%.2f'|format(line.line_total) }}</strong></div>
+    </div></section>{% endfor %}
     {% if result.minimum_adjustment %}<div class="minimum-note pricing-only">Minimum square-foot adjustment: ${{ '%.2f'|format(result.minimum_adjustment) }} ({{ result.minimum_square_feet|int }} sq. ft. minimum)</div>{% endif %}
     {% if result.gdim_total %}<div class="gdim-note pricing-only"><strong>GDIM:</strong> {{ '%.1f'|format(result.gdim_miles) }} loaded miles × ${{ '%.2f'|format(result.gdim_rate) }} = ${{ '%.2f'|format(result.gdim_total) }}</div>{% endif %}
+    {% if result.trip_fee_name %}<div class="trip-note">{{ result.trip_fee_name }} <span class="pricing-only">· ${{ '%.2f'|format(result.trip_fee_total) }}</span><small>{{ result.trip_fee_note }}</small></div>{% endif %}
+    {% for line in result.lines %}{% for service in line.services %}{% if service.note and service.name == 'Replace faulty opener' %}<div class="service-print-note">{{ service.name }}: {{ service.note }}</div>{% endif %}{% endfor %}{% endfor %}
     <section class="print-building"><div><span>Truss type</span><strong>{{ job.get('truss_type') or '—' }}</strong></div><div><span>Door placement</span><strong>{{ job.get('door_placement') or '—' }}</strong></div><div><span>Building height</span><strong>{% if job.get('building_height') %}{{ job.get('building_height') }} ft{% else %}—{% endif %}</strong></div><div><span>Concrete</span><strong>{{ job.get('concrete') or 'No' }}</strong></div></section>
     <section class="print-notes"><span>Notes</span><p>{{ job.get('notes') or 'No additional notes.' }}</p></section>
     <footer><span class="internal-copy-only">Calculated using {{ result.mileage_band }} installer rates.</span><span class="crew-copy-only">Prepared for the installation crew.</span><span>Generated by Summertown Garage Tools</span></footer>

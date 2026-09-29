@@ -105,6 +105,17 @@ class FlatRateOption(db.Model):
     active = db.Column(db.Boolean, nullable=False, default=True)
 
 
+class PricingRule(db.Model):
+    """Added independently so existing SQLite databases upgrade with create_all."""
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(60), unique=True, nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    price = db.Column(db.Numeric(10, 2), nullable=False)
+    basis = db.Column(db.String(20), nullable=False, default="flat")
+    note = db.Column(db.String(300), nullable=False, default="")
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+
+
 class FieldOption(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     category = db.Column(db.String(40), nullable=False, index=True)

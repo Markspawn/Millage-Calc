@@ -1,6 +1,6 @@
 from unittest.mock import Mock, patch
 
-from garage_tools.models import FlatRateOption, Installer, Location, MileageSettings, Opener
+from garage_tools.models import FlatRateOption, Installer, Location, MileageSettings, Opener, PricingRule
 
 
 def test_login_required(client):
@@ -225,9 +225,9 @@ def test_print_preview_recalculates_server_side(app, logged_in_client):
     assert b"Print internal copy" in response.data
     assert b"Print crew copy" in response.data
     assert b"Garage Door Installation Sheet" in response.data
-    assert b"pricing-breakdown-row pricing-only internal-copy-only" in response.data
+    assert b"pricing-breakdown pricing-only internal-copy-only" in response.data
     assert b'data-copy-type="internal"' in response.data
-    assert b"20260923-concrete-pricing-font" in response.data
+    assert b"20260929-pricing" in response.data
     assert b"size: letter portrait" in response.data
     assert b"applyCopyMode" in response.data
     assert b"setProperty('display', 'none', 'important')" in response.data
@@ -260,10 +260,82 @@ def test_internal_print_itemizes_prices_and_prints_concrete(app, logged_in_clien
     assert response.status_code == 200
     assert b"Concrete" in response.data
     assert b"Yes" in response.data
-    assert b"pricing-breakdown-row pricing-only internal-copy-only" in response.data
+    assert b"pricing-breakdown pricing-only internal-copy-only" in response.data
     assert b"Standard installation" in response.data
     assert b"63.0 sq. ft. \xc3\x97 $3.00 = $189.00" in response.data
     assert b"2 \xc3\x97 $175.00 each = $350.00" in response.data
     assert b"High Lift add-on" in response.data
     assert b"$100.00" in response.data
     assert b"$639.00" in response.data
+
+
+def test_red_iron_is_per_door_and_uses_current_gdim(app, logged_in_client):
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="Adam Martin").one().id
+    response = logged_in_client.post("/api/calculate", json={
+        "installer_id": installer_id, "miles": 205,
+        "doors": [{"quantity": 1, "width": 10, "height": 10, "pricing_type": "Drum Door", "red_iron": True},
+                  {"quantity": 1, "width": 10, "height": 10, "pricing_type": "Standard"}],
+    })
+    result = response.get_json()["result"]
+    assert [line["rate"] for line in result["lines"]] == [6.00, 3.75]
+    assert result["gdim_total"] == 1230.00  # One job charge at the existing $6 rate.
+    assert result["total"] == 2205.00
+
+
+def test_replacement_work_and_trip_only(app, logged_in_client):
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="KY-Assign Installer").one().id
+    response = logged_in_client.post("/api/calculate", json={
+        "installer_id": installer_id, "miles": 205,
+        "doors": [{"quantity": 1, "width": 10, "height": 10, "work_type": "replacement",
+                   "services": [{"code": "panel_set", "quantity": 1}, {"code": "insulation", "quantity": 1},
+                                {"code": "spring", "quantity": 2}]}],
+    })
+    result = response.get_json()["result"]
+    assert result["lines"][0]["installation_total"] == 0
+    assert result["lines"][0]["service_total"] == 481.25  # 281.25 + 100 + 100
+    assert result["minimum_adjustment"] == 0
+    assert result["gdim_total"] == 0
+    assert result["total"] == 481.25
+    response = logged_in_client.post("/api/calculate", json={
+        "installer_id": installer_id, "miles": 250, "doors": [], "trip_fee_code": "dry_run",
+    })
+    assert response.get_json()["result"]["total"] == 100
+
+
+def test_admin_service_rate_and_no_double_header_charge(app, logged_in_client):
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="Adam Martin").one().id
+        rule_id = PricingRule.query.filter_by(code="spring").one().id
+        high_lift_id = FlatRateOption.query.filter_by(name="High Lift").one().id
+    assert logged_in_client.post("/admin/pricing-rules/save", data={"id": rule_id, "price": "65"}).status_code == 302
+    door = {"quantity": 1, "width": 9, "height": 7, "work_type": "replacement",
+            "services": [{"code": "spring", "quantity": 2}]}
+    payload = {"installer_id": installer_id, "miles": 12, "doors": [door]}
+    assert logged_in_client.post("/api/calculate", json=payload).get_json()["result"]["total"] == 130
+    door["flat_rate_ids"] = [high_lift_id]
+    door["services"] = [{"code": "headers", "quantity": 1}]
+    response = logged_in_client.post("/api/calculate", json=payload)
+    assert response.status_code == 400
+    assert "included" in response.get_json()["error"]
+    door["services"] = [{"code": "loaded_mile", "quantity": 1}]
+    assert logged_in_client.post("/api/calculate", json=payload).status_code == 400
+
+
+def test_service_print_breakdown_and_dry_run_validation(app, logged_in_client):
+    import json
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="Adam Martin").one().id
+    payload = {"installer_id": installer_id, "miles": 15, "trip_fee_code": "service",
+               "job": {"invoice": "REPAIR-1"},
+               "doors": [{"quantity": 1, "width": 9, "height": 7, "work_type": "replacement",
+                          "services": [{"code": "panel", "quantity": 1}]}]}
+    response = logged_in_client.post("/print-preview", data={"payload": json.dumps(payload)})
+    assert response.status_code == 200
+    assert b"Swap panel outside installer warranty" in response.data
+    assert b"Special service trip" in response.data
+    assert b"pricing-breakdown pricing-only internal-copy-only" in response.data
+    payload["trip_fee_code"] = "dry_run"
+    payload["doors"][0]["work_type"] = "install"
+    assert logged_in_client.post("/api/calculate", json=payload).status_code == 400

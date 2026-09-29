@@ -7,7 +7,7 @@
 </div>
 
 <nav class="admin-jump no-print">
-  <a href="#mileage-rules">Mileage rules</a><a href="#installers">Installers</a><a href="#openers">Openers</a><a href="#flat-rates">Add-ons</a><a href="#locations">Locations</a><a href="#fields">Dropdowns</a><a href="#users">Users</a>
+  <a href="#mileage-rules">Mileage rules</a><a href="#installers">Installers</a><a href="#pricing-rules">Special pricing</a><a href="#openers">Openers</a><a href="#flat-rates">Add-ons</a><a href="#locations">Locations</a><a href="#fields">Dropdowns</a><a href="#users">Users</a>
 </nav>
 
 <section class="panel admin-section" id="mileage-rules">
@@ -26,6 +26,21 @@
     <p class="field-hint span-all">Use the largest normal delivery configuration. Drivers must still follow posted restrictions and dispatch instructions.</p>
     <div class="span-all"><button class="button button-primary" type="submit">Save mileage rules</button></div>
   </form>
+</section>
+
+<section class="panel admin-section" id="pricing-rules">
+  <div class="section-heading"><span class="section-number">★</span><div><h2>Red iron, replacement and trip rates</h2><p>February 2025 installer schedule. GDIM is controlled in Mileage rules above.</p></div></div>
+  <div class="stacked-admin-list">
+    {% for rule in pricing_rules %}
+    <form class="admin-row pricing-rule-row" method="post" action="{{ url_for('main.save_pricing_rule') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ rule.id }}">
+      <label>{{ rule.name }}<small>{{ rule.note }}</small></label>
+      <input name="price" type="number" min="0" step="0.01" value="{{ rule.price }}" aria-label="{{ rule.name }} rate" required>
+      <span>{% if rule.basis == 'rate' or rule.basis == 'sqft' %}/sq. ft.{% elif rule.basis == 'fraction' %}× install rate{% else %}flat{% endif %}</span>
+      <button class="button button-small" type="submit">Save</button>
+    </form>
+    {% endfor %}
+  </div>
 </section>
 
 <section class="panel admin-section" id="installers">

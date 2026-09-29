@@ -321,6 +321,70 @@ def test_replacement_work_and_trip_only(app, logged_in_client):
     assert response.get_json()["result"]["total"] == 100
 
 
+def test_flat_repair_without_dimensions_omits_install_charges(app, logged_in_client):
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="KY-Assign Installer").one().id
+    payload = {
+        "installer_id": installer_id, "miles": 205,
+        "job": {"job_type": "Repair"},
+        "doors": [{"quantity": 1, "width": "", "height": "",
+                   "services": [{"code": "spring", "quantity": 2}]}],
+    }
+    response = logged_in_client.post("/api/calculate", json=payload)
+    assert response.status_code == 200
+    result = response.get_json()["result"]
+    assert result["total"] == 100.00
+    assert result["lines"][0]["work_type"] == "replacement"
+    assert result["lines"][0]["width"] == result["lines"][0]["height"] == ""
+    assert result["lines"][0]["installation_total"] == 0
+    assert result["minimum_adjustment"] == result["gdim_total"] == 0
+
+    payload["doors"][0]["work_type"] = "install"
+    response = logged_in_client.post("/api/calculate", json=payload)
+    assert response.status_code == 400
+    assert "repair job cannot include a new installation" in response.get_json()["error"]
+
+
+def test_repair_requires_both_dimensions_for_size_based_work(app, logged_in_client):
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="Adam Martin").one().id
+    payload = {
+        "installer_id": installer_id, "miles": 10,
+        "job": {"job_type": "Repair"},
+        "doors": [{"quantity": 1, "work_type": "replacement", "services": [{"code": "panel_set", "quantity": 1}]}],
+    }
+    response = logged_in_client.post("/api/calculate", json=payload)
+    assert response.status_code == 400
+    assert "Door 1 width" in response.get_json()["error"]
+    payload["doors"][0]["width"] = 9
+    response = logged_in_client.post("/api/calculate", json=payload)
+    assert response.status_code == 400
+    assert "Door 1 height" in response.get_json()["error"]
+    payload["doors"][0]["height"] = 7
+    response = logged_in_client.post("/api/calculate", json=payload)
+    assert response.status_code == 200
+    assert response.get_json()["result"]["lines"][0]["installation_total"] == 0
+
+
+def test_flat_repair_prints_without_size_or_install_price(app, logged_in_client):
+    import json
+
+    with app.app_context():
+        installer_id = Installer.query.filter_by(name="Adam Martin").one().id
+    payload = {
+        "installer_id": installer_id, "miles": 12,
+        "job": {"job_type": "Repair", "invoice": "REPAIR-NO-SIZE"},
+        "doors": [{"quantity": 1, "width": "", "height": "", "work_type": "replacement",
+                   "services": [{"code": "spring", "quantity": 1}]}],
+    }
+    response = logged_in_client.post("/print-preview", data={"payload": json.dumps(payload)})
+    assert response.status_code == 200
+    assert b"Not needed" in response.data
+    assert b"REPAIR-NO-SIZE" in response.data
+    assert b"installation</span>" not in response.data
+    assert b"Replace incorrect/defective spring" in response.data
+
+
 def test_admin_service_rate_and_no_double_header_charge(app, logged_in_client):
     with app.app_context():
         installer_id = Installer.query.filter_by(name="Adam Martin").one().id

@@ -54,7 +54,8 @@ def calculate_job(payload: dict) -> dict:
         raise CalculationError("Choose a valid trip fee.")
     if not doors and not trip_code:
         raise CalculationError("Add a door or choose a dry run/service trip.")
-    if trip_code == "dry_run" and any(door.get("work_type", "install") == "install" for door in doors):
+    repair_job = (payload.get("job") or {}).get("job_type") == "Repair"
+    if trip_code == "dry_run" and any(door.get("work_type", "replacement" if repair_job else "install") == "install" for door in doors):
         raise CalculationError("A dry run cannot include a new installation.")
 
     line_results = []
@@ -66,14 +67,26 @@ def calculate_job(payload: dict) -> dict:
 
     for index, door in enumerate(doors, start=1):
         quantity = decimal_value(door.get("quantity"), f"Door {index} quantity", Decimal("1"))
-        width = decimal_value(door.get("width"), f"Door {index} width", Decimal("0.01"))
-        height = decimal_value(door.get("height"), f"Door {index} height", Decimal("0.01"))
         pricing_type = "Drum Door" if door.get("pricing_type") == "Drum Door" else "Standard"
         if door.get("pricing_type") not in ("Standard", "Drum Door", None):
             raise CalculationError(f"Door {index} has an invalid pricing type.")
-        work_type = door.get("work_type", "install")
+        work_type = door.get("work_type", "replacement" if repair_job else "install")
         if work_type not in ("install", "replacement"):
             raise CalculationError(f"Door {index} has an invalid work type.")
+        if repair_job and work_type == "install":
+            raise CalculationError(f"Door {index}: a repair job cannot include a new installation.")
+        selected_services = door.get("services") or []
+        needs_size = work_type == "install" or any(
+            isinstance(service, dict) and service.get("code") in ("panel_set", "insulation")
+            for service in selected_services
+        )
+        raw_width, raw_height = door.get("width"), door.get("height")
+        has_width, has_height = raw_width not in (None, ""), raw_height not in (None, "")
+        if needs_size or has_width or has_height:
+            width = decimal_value(raw_width, f"Door {index} width", Decimal("0.01"))
+            height = decimal_value(raw_height, f"Door {index} height", Decimal("0.01"))
+        else:
+            width = height = Decimal("0")
         red_iron = door.get("red_iron") is True
         sqft = quantity * width * height
         if work_type == "install":
@@ -129,7 +142,7 @@ def calculate_job(payload: dict) -> dict:
         services = []
         service_total = Decimal("0")
         seen_codes = set()
-        for selected in door.get("services") or []:
+        for selected in selected_services:
             code = selected.get("code") if isinstance(selected, dict) else None
             if code not in service_codes or code in seen_codes:
                 raise CalculationError(f"Door {index} has an invalid or duplicate service option.")
@@ -153,8 +166,8 @@ def calculate_job(payload: dict) -> dict:
         total += line_total
         line_results.append({
             "quantity": display_number(quantity),
-            "width": display_number(width),
-            "height": display_number(height),
+            "width": display_number(width) if width else "",
+            "height": display_number(height) if height else "",
             "square_feet": float(sqft),
             "pricing_type": pricing_type,
             "work_type": work_type,

@@ -36,6 +36,20 @@
     if (message) alertBox.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  function updateDoorRequirements(card) {
+    const repairJob = document.getElementById("job-type").value === "Repair";
+    const workType = card.querySelector(".work-type");
+    workType.querySelector('option[value="install"]').disabled = repairJob;
+    if (repairJob) workType.value = "replacement";
+    const sizedService = [...card.querySelectorAll(".service-selected:checked")]
+      .some(input => input.value === "panel_set" || input.value === "insulation");
+    const needsSize = workType.value === "install" || sizedService;
+    card.querySelectorAll(".door-width, .door-height").forEach(input => {
+      input.required = needsSize;
+      input.nextElementSibling.textContent = needsSize ? "Feet" : "Feet · optional for flat repairs";
+    });
+  }
+
   function addDoor(defaults = {}) {
     doorSequence += 1;
     const card = document.createElement("article");
@@ -66,7 +80,10 @@
       scheduleLiveCalculate();
     });
     card.querySelectorAll("input, select").forEach(control => control.addEventListener("change", scheduleLiveCalculate));
+    card.querySelectorAll(".work-type, .service-selected").forEach(control =>
+      control.addEventListener("change", () => updateDoorRequirements(card)));
     doorList.appendChild(card);
+    updateDoorRequirements(card);
     renumberDoors();
   }
 
@@ -173,7 +190,10 @@
     summary.innerHTML = "";
     result.lines.forEach((line, index) => {
       const row = document.createElement("div");
-      row.innerHTML = `<span>Door ${index + 1}<small>${line.square_feet.toFixed(1)} sq. ft. × ${money.format(line.rate)}</small></span><strong>${money.format(line.line_total)}</strong>`;
+      const detail = line.work_type === "install"
+        ? `${line.square_feet.toFixed(1)} sq. ft. × ${money.format(line.rate)}`
+        : line.width ? `Repair / service · ${line.width} × ${line.height} ft` : "Repair / service · no size needed";
+      row.innerHTML = `<span>Door ${index + 1}<small>${detail}</small></span><strong>${money.format(line.line_total)}</strong>`;
       summary.appendChild(row);
       doorList.children[index]?.querySelector(".door-line-total").replaceChildren(document.createTextNode(money.format(line.line_total)));
     });
@@ -183,7 +203,7 @@
   function scheduleLiveCalculate() {
     window.clearTimeout(liveTimer);
     liveTimer = window.setTimeout(() => {
-      const ready = document.getElementById("installer-id").value && document.getElementById("miles").value !== "" && [...doorList.querySelectorAll(".door-width,.door-height")].every(input => input.value);
+      const ready = document.getElementById("installer-id").value && document.getElementById("miles").value !== "" && [...doorList.querySelectorAll(".door-width,.door-height")].every(input => !input.required || input.value);
       if (ready) calculate({ validate: false });
     }, 350);
   }
@@ -217,6 +237,8 @@
   }
 
   document.getElementById("job-date").valueAsDate = new Date();
+  document.getElementById("job-type").addEventListener("change", () =>
+    [...doorList.children].forEach(updateDoorRequirements));
   document.getElementById("add-door").addEventListener("click", () => addDoor());
   document.getElementById("trip-fee-code").addEventListener("change", renumberDoors);
   document.getElementById("distance-button").addEventListener("click", calculateDistance);

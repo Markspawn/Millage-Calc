@@ -238,7 +238,13 @@ def test_print_preview_recalculates_server_side(app, logged_in_client):
     assert b"Garage Door Installation Sheet" in response.data
     assert b"pricing-breakdown pricing-only internal-copy-only" in response.data
     assert b'data-copy-type="internal"' in response.data
-    assert b"20260929-warehouse-checklist" in response.data
+    assert b"20260929-paradigm-total" in response.data
+    assert response.data.count(b'class="customer-invoice-total"') == 1
+    total_field = response.data.split(b'class="customer-invoice-total"', 1)[1].split(b'</section>', 1)[0]
+    assert b"Paradigm invoice total" in total_field
+    assert b"(customer's job total)" in total_field
+    assert b'class="handwrite-rule"' in total_field
+    assert b"pricing-only" not in total_field  # Visible in both internal and crew copies.
     assert b"size: letter portrait" in response.data
     assert b"applyCopyMode" in response.data
     assert b"setProperty('display', 'none', 'important')" in response.data

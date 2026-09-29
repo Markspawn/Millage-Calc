@@ -218,16 +218,27 @@ def test_print_preview_recalculates_server_side(app, logged_in_client):
     assert response.status_code == 200
     assert b"John Doe" in response.data
     assert b"$189.00" in response.data
-    assert b"Installer Component Check Sheet" in response.data
-    assert b"Panels - correct size and color" in response.data
-    assert b"Hardware boxes - correct size and all parts present" in response.data
+    assert b"Warehouse &amp; Installer Check Sheet" in response.data
+    assert b"STM invoice number" in response.data
+    assert b"Today's date" in response.data
+    for item in (
+        b"Door panels", b"Quantity, size, color, insulation, glass, and brand",
+        b"Springs", b"Quantity and size for each door",
+        b"Vertical tracks", b"Horizontal tracks", b"radius, length, and thickness",
+        b"Shaft", b"Struts", b"Opener and accessories", b"brand, style, and accessories",
+        b"Hardware boxes", b"extra hardware for specialty track", b"Punch angle",
+        b"Weatherstrip", b"Quantity, color, and length",
+        b"Warehouse signature", b"Installer signature",
+    ):
+        assert item in response.data
+    assert response.data.count(b'class="check-box"') == 20
     assert b"Install Issues / Missing or Damaged Parts" in response.data
     assert b"Print internal copy" in response.data
     assert b"Print crew copy" in response.data
     assert b"Garage Door Installation Sheet" in response.data
     assert b"pricing-breakdown pricing-only internal-copy-only" in response.data
     assert b'data-copy-type="internal"' in response.data
-    assert b"20260929-pricing" in response.data
+    assert b"20260929-warehouse-checklist" in response.data
     assert b"size: letter portrait" in response.data
     assert b"applyCopyMode" in response.data
     assert b"setProperty('display', 'none', 'important')" in response.data

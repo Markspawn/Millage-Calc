@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Installer Sheet · {{ job.get('invoice', '') }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260929-pricing') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260929-warehouse-checklist') }}">
   <style>
     /* Keep copy visibility correct even if a browser has an older stylesheet cached. */
     .crew-copy-only { display: none !important; }
@@ -54,44 +54,48 @@
   <article class="print-sheet checklist-sheet">
     <header class="print-header checklist-header">
       <img class="print-logo" src="{{ url_for('static', filename='summertown-metals-logo.svg') }}" alt="Summertown Metals">
-      <div><p>GARAGE DOOR OPERATIONS</p><h1>Installer Component Check Sheet</h1></div>
-      <div class="checklist-reference"><span>Invoice / Order</span><strong>{{ job.get('invoice') or '—' }}</strong></div>
+      <div><p>GARAGE DOOR OPERATIONS</p><h1>Warehouse &amp; Installer Check Sheet</h1></div>
+      <div class="checklist-reference"><span>STM invoice number</span><strong>{{ job.get('invoice') or '—' }}</strong></div>
     </header>
 
     <section class="checklist-job-meta" aria-label="Job information">
       <div><span>Customer</span><strong>{{ job.get('customer_name') or '—' }}</strong></div>
-      <div><span>Installer</span><strong>{{ result.installer }}</strong></div>
-      <div><span>Date</span><strong>{{ job.get('date') or '—' }}</strong></div>
+      <div><span>Installer name</span><strong>{{ result.installer }}</strong></div>
+      <div><span>Today's date</span><strong>{{ job.get('date') or '—' }}</strong></div>
       <div class="checklist-address"><span>Job address</span><strong>{{ job.get('street', '') }}{% if job.get('street') and (job.get('city') or job.get('state') or job.get('zip_code')) %}, {% endif %}{{ job.get('city', '') }}{% if job.get('city') and job.get('state') %}, {% endif %}{{ job.get('state', '') }} {{ job.get('zip_code', '') }}</strong></div>
     </section>
 
     <section class="checklist-intro">
-      <h2>Component verification</h2>
-      <p>Before leaving Summertown Metals, verify that all components are present, correct, and free from damage. The installer is responsible for checking the complete job package.</p>
+      <h2>Check before departure</h2>
+      <p>Warehouse and installer: compare every component with the work order before leaving Summertown Metals. Confirm the correct quantity, specifications, and condition.</p>
     </section>
 
-    <ol class="installer-checklist">
-      <li><span class="check-box" aria-hidden="true"></span><span>Inspect all components for damage</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Panels - correct size and color</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Track set - correct size</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Spring shafts - correct size and type</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Springs - correct set</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Struts - if applicable</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Weather stripping - correct size and color</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Punch angle</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Hardware boxes - correct size and all parts present</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Openers - if applicable</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Remotes - if applicable</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Pusher springs - if applicable</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Drums - correct size</span></li>
-      <li><span class="check-box" aria-hidden="true"></span><span>Other miscellaneous parts - if applicable</span></li>
-    </ol>
+    <table class="verification-table" aria-label="Warehouse and installer component verification">
+      <thead><tr><th scope="col">Component and items to verify</th><th scope="col">Warehouse<br>checked</th><th scope="col">Installer<br>checked</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Door panels <small>Quantity, size, color, insulation, glass, and brand</small></th><td><span class="check-box" aria-label="Warehouse checked door panels"></span></td><td><span class="check-box" aria-label="Installer checked door panels"></span></td></tr>
+        <tr><th scope="row">Springs <small>Quantity and size for each door</small></th><td><span class="check-box" aria-label="Warehouse checked springs"></span></td><td><span class="check-box" aria-label="Installer checked springs"></span></td></tr>
+        <tr><th scope="row">Vertical tracks <small>Quantity, length, and thickness</small></th><td><span class="check-box" aria-label="Warehouse checked vertical tracks"></span></td><td><span class="check-box" aria-label="Installer checked vertical tracks"></span></td></tr>
+        <tr><th scope="row">Horizontal tracks <small>Quantity, radius, length, and thickness</small></th><td><span class="check-box" aria-label="Warehouse checked horizontal tracks"></span></td><td><span class="check-box" aria-label="Installer checked horizontal tracks"></span></td></tr>
+        <tr><th scope="row">Shaft <small>Quantity, length, and gauge</small></th><td><span class="check-box" aria-label="Warehouse checked shaft"></span></td><td><span class="check-box" aria-label="Installer checked shaft"></span></td></tr>
+        <tr><th scope="row">Struts <small>Quantity, length, and gauge</small></th><td><span class="check-box" aria-label="Warehouse checked struts"></span></td><td><span class="check-box" aria-label="Installer checked struts"></span></td></tr>
+        <tr><th scope="row">Opener and accessories <small>Opener quantity, brand, style, and accessories</small></th><td><span class="check-box" aria-label="Warehouse checked opener and accessories"></span></td><td><span class="check-box" aria-label="Installer checked opener and accessories"></span></td></tr>
+        <tr><th scope="row">Hardware boxes <small>Quantity and proper size; check extra hardware for specialty track</small></th><td><span class="check-box" aria-label="Warehouse checked hardware boxes"></span></td><td><span class="check-box" aria-label="Installer checked hardware boxes"></span></td></tr>
+        <tr><th scope="row">Punch angle</th><td><span class="check-box" aria-label="Warehouse checked punch angle"></span></td><td><span class="check-box" aria-label="Installer checked punch angle"></span></td></tr>
+        <tr><th scope="row">Weatherstrip <small>Quantity, color, and length</small></th><td><span class="check-box" aria-label="Warehouse checked weatherstrip"></span></td><td><span class="check-box" aria-label="Installer checked weatherstrip"></span></td></tr>
+      </tbody>
+    </table>
+
+    <section class="checklist-signoff">
+      <p>All items have been checked against the work order before leaving Summertown Metals.</p>
+      <div class="signature-row"><span>Warehouse signature</span><span>Installer signature</span></div>
+    </section>
 
     <section class="install-issues">
       <h2>Install Issues / Missing or Damaged Parts</h2>
-      <p>Note any site conditions, missing components, damage, return-trip needs, or other problems encountered during installation.</p>
+      <p>Record site conditions, missing or damaged parts, and return-trip needs.</p>
       <div class="issue-lines" aria-label="Space for handwritten installation issue notes">
-        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span>
       </div>
     </section>
 

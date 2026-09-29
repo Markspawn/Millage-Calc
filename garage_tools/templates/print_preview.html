@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Installer Sheet · {{ job.get('invoice', '') }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260929-warehouse-checklist') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260929-paradigm-total') }}">
   <style>
     /* Keep copy visibility correct even if a browser has an older stylesheet cached. */
     .crew-copy-only { display: none !important; }
@@ -30,6 +30,10 @@
       <div><span>Date</span><strong>{{ job.get('date', '') }}</strong></div><div><span>Invoice / Order</span><strong>{{ job.get('invoice', '') }}</strong></div><div><span>Location</span><strong>{{ job.get('location_name', '') }}</strong></div><div><span>One-way mileage</span><strong>{{ '%.1f'|format(result.miles) }} mi</strong></div>
       <div><span>Customer</span><strong>{{ job.get('customer_name', '') }}</strong></div><div><span>Phone</span><strong>{{ job.get('phone', '') }}</strong></div><div><span>Installer</span><strong>{{ result.installer }}</strong></div><div><span>Helper</span><strong>{{ job.get('helper_name') or '—' }}</strong></div>
       <div class="span-2"><span>Job address</span><strong>{{ job.get('street', '') }}, {{ job.get('city', '') }}, {{ job.get('state', '') }} {{ job.get('zip_code', '') }}</strong></div><div><span>Job type</span><strong>{{ job.get('job_type', '') }}</strong></div><div><span>Return trip</span><strong>{{ job.get('return_day', '') }}</strong></div>
+    </section>
+    <section class="customer-invoice-total" aria-label="Paradigm customer invoice total">
+      <strong>Paradigm invoice total <small>(customer's job total)</small></strong>
+      <span class="handwrite-amount"><span>$</span><span class="handwrite-rule" aria-hidden="true"></span></span>
     </section>
     <table class="print-table"><thead><tr><th>Qty</th><th>Size</th><th>Style</th><th>Color / Insulation</th><th>Windows</th><th>Opener</th><th>Add-ons</th></tr></thead><tbody>
       {% for door in doors %}{% set line = result.lines[loop.index0] %}

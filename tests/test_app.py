@@ -420,3 +420,31 @@ def test_service_print_breakdown_and_dry_run_validation(app, logged_in_client):
     payload["trip_fee_code"] = "dry_run"
     payload["doors"][0]["work_type"] = "install"
     assert logged_in_client.post("/api/calculate", json=payload).status_code == 400
+
+
+def test_custom_work_permissions_and_payment(app, logged_in_client, monkeypatch):
+    import json
+    with app.app_context():
+        installer = Installer.query.filter_by(name="Adam Martin").one().id
+    client = logged_in_client
+    custom = {"description": "Trim <opening>", "amount": "125.25"}
+    job = {"installer_id": installer, "miles": 208.4, "doors": [], "custom_work": custom}
+    monkeypatch.setenv("CUSTOM_WORK_USERNAME", "someone-else")
+    assert b'id="custom-amount"' not in client.get("/").data
+    assert client.post("/api/calculate", json=job).status_code == 400
+    assert client.post("/print-preview", data={"payload": json.dumps(job)}).status_code == 302
+    monkeypatch.setenv("CUSTOM_WORK_USERNAME", "admin")
+    assert b'id="custom-amount"' in client.get("/").data
+    result = client.post("/api/calculate", json=job).get_json()["result"]
+    assert result["total"] == 125.25 and result["gdim_total"] == 0
+    sheet = client.post("/print-preview", data={"payload": json.dumps(job)}).data
+    assert b"Trim &lt;opening&gt;" in sheet
+    assert b'class="pricing-only"> \xc2\xb7 $125.25' in sheet
+    job["doors"] = [{"quantity": 1, "width": 10, "height": 10}] * 2
+    base = client.post("/api/calculate", json={k: v for k, v in job.items() if k != "custom_work"}).get_json()["result"]
+    mixed = client.post("/api/calculate", json=job).get_json()["result"]
+    assert mixed["total"] == base["total"] + 125.25
+    assert mixed["gdim_total"] == base["gdim_total"] == 18.70
+    for amount in ("0", "-12", "1.005", "NaN", "1e8", ""):
+        custom["amount"] = amount
+        assert client.post("/api/calculate", json=job).status_code == 400

@@ -6,6 +6,7 @@ services:
     ports:
       - "8090:8080"
     environment:
+      CUSTOM_WORK_USERNAME: ${CUSTOM_WORK_USERNAME:-}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
@@ -16,4 +17,3 @@ services:
 
 volumes:
   garage_tools_data:
-

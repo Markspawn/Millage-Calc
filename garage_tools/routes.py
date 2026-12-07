@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -28,6 +29,11 @@ CATEGORY_LABELS = {
     "truss_type": "Truss types",
     "door_placement": "Door placements",
 }
+
+
+def can_price_custom_work():
+    designated = os.environ.get("CUSTOM_WORK_USERNAME", "").strip()
+    return bool(designated and current_user.is_admin and current_user.username == designated)
 
 
 def admin_required(view):
@@ -86,6 +92,7 @@ def calculator():
     mileage_settings = MileageSettings.query.first()
     return render_template(
         "calculator.html",
+        allow_custom=can_price_custom_work(),
         locations=Location.query.filter_by(active=True).order_by(Location.name).all(),
         installers=Installer.query.filter(Installer.active.is_(True), Installer.name != "Red Iron install").order_by(Installer.name).all(),
         openers=openers,
@@ -107,7 +114,7 @@ def calculator():
 @login_required
 def api_calculate():
     try:
-        result = calculate_job(request.get_json(silent=True) or {})
+        result = calculate_job(request.get_json(silent=True) or {}, allow_custom=can_price_custom_work())
         return jsonify(ok=True, result=result)
     except CalculationError as exc:
         return jsonify(ok=False, error=str(exc)), 400
@@ -181,7 +188,7 @@ def api_distance():
 def print_preview():
     try:
         payload = json.loads(request.form.get("payload", "{}"))
-        result = calculate_job(payload)
+        result = calculate_job(payload, allow_custom=can_price_custom_work())
     except (json.JSONDecodeError, CalculationError) as exc:
         flash(f"Unable to prepare the print sheet: {exc}", "danger")
         return redirect(url_for("main.calculator"))

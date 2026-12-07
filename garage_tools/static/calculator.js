@@ -7,6 +7,18 @@
   const doorList = document.getElementById("door-list");
   const alertBox = document.getElementById("form-alert");
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  const customDescription = document.getElementById("custom-description");
+  const customAmount = document.getElementById("custom-amount");
+  function hasCustom() {
+    return Boolean(customDescription?.value.trim() && customAmount?.value);
+  }
+  for (const input of [customDescription, customAmount]) {
+    input?.addEventListener("input", () => {
+      customDescription.required = Boolean(customAmount.value);
+      customAmount.required = Boolean(customDescription.value.trim());
+      renumberDoors();
+    });
+  }
   let lastPayload = null;
   let lastResult = null;
   let liveTimer = null;
@@ -74,7 +86,7 @@
         <fieldset class="span-all"><legend>Replacement and service work</legend><p class="field-hint">Replacement work omits the base new-install charge. Enter the number of each task performed.</p><div class="service-grid">${serviceOptions}</div></fieldset>
       </div>`;
     card.querySelector(".remove-door").addEventListener("click", () => {
-      if (doorList.children.length === 1 && !document.getElementById("trip-fee-code").value) return;
+      if (doorList.children.length === 1 && !hasCustom() && !document.getElementById("trip-fee-code").value) return;
       card.remove();
       renumberDoors();
       scheduleLiveCalculate();
@@ -90,7 +102,7 @@
   function renumberDoors() {
     [...doorList.children].forEach((card, index) => {
       card.querySelector(".door-number").textContent = String(index + 1).padStart(2, "0");
-      card.querySelector(".remove-door").disabled = doorList.children.length === 1 && !document.getElementById("trip-fee-code").value;
+      card.querySelector(".remove-door").disabled = doorList.children.length === 1 && !hasCustom() && !document.getElementById("trip-fee-code").value;
     });
   }
 
@@ -121,6 +133,9 @@
     return {
       installer_id: Number(document.getElementById("installer-id").value),
       miles: document.getElementById("miles").value,
+      ...(customDescription?.value.trim() || customAmount?.value ? {
+        custom_work: {description: customDescription.value.trim(), amount: customAmount.value}
+      } : {}),
       trip_fee_code: document.getElementById("trip-fee-code").value,
       doors: [...doorList.children].map(doorPayload),
       job: {
@@ -183,6 +198,10 @@
     document.getElementById("summary-gdim").textContent = result.gdim_total
       ? `${result.gdim_miles.toFixed(1)} mi × ${money.format(result.gdim_rate)} = ${money.format(result.gdim_total)}`
       : "—";
+    if (customAmount) {
+      document.getElementById("custom-row").classList.toggle("hidden", !result.custom_total);
+      document.getElementById("summary-custom").textContent = money.format(result.custom_total);
+    }
     document.getElementById("trip-row").classList.toggle("hidden", !result.trip_fee_total);
     document.getElementById("summary-trip-name").textContent = result.trip_fee_name || "Trip fee";
     document.getElementById("summary-trip").textContent = money.format(result.trip_fee_total);

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from .models import FlatRateOption, Installer, MileageSettings, Opener, PricingRule
@@ -34,7 +35,7 @@ def display_number(value: Decimal) -> str:
     return rendered
 
 
-def calculate_job(payload: dict) -> dict:
+def calculate_job(payload: dict, *, allow_custom: bool = False) -> dict:
     installer = Installer.query.filter_by(id=payload.get("installer_id"), active=True).first()
     if not installer:
         raise CalculationError("Choose an active installer.")
@@ -52,7 +53,22 @@ def calculate_job(payload: dict) -> dict:
     trip_code = payload.get("trip_fee_code") or ""
     if trip_code not in ("", "dry_run", "service"):
         raise CalculationError("Choose a valid trip fee.")
-    if not doors and not trip_code:
+    custom_description = ""
+    custom_total = Decimal("0")
+    if "custom_work" in payload:
+        if not allow_custom:
+            raise CalculationError("You cannot enter custom work payments.")
+        custom = payload["custom_work"]
+        if not isinstance(custom, dict) or not isinstance(custom.get("description"), str):
+            raise CalculationError("Enter a custom work description.")
+        custom_description = custom["description"].strip()
+        if not 1 <= len(custom_description) <= 200:
+            raise CalculationError("Enter a custom work description of 1 to 200 characters.")
+        amount = str(custom.get("amount", "")).strip()
+        if not re.fullmatch(r"[0-9]{1,7}(?:[.][0-9]{1,2})?", amount):
+            raise CalculationError("Enter a custom payment with up to seven digits and two decimal places.")
+        custom_total = decimal_value(amount, "Custom payment", Decimal("0.01"))
+    if not doors and not trip_code and not custom_total:
         raise CalculationError("Add a door or choose a dry run/service trip.")
     repair_job = (payload.get("job") or {}).get("job_type") == "Repair"
     if trip_code == "dry_run" and any(door.get("work_type", "replacement" if repair_job else "install") == "install" for door in doors):
@@ -205,7 +221,7 @@ def calculate_job(payload: dict) -> dict:
     gdim_total = money(gdim_miles * gdim_rate)
     total += gdim_total
     trip_fee_total = rules[trip_code].price if trip_code else Decimal("0")
-    total += trip_fee_total
+    total += trip_fee_total + custom_total
 
     return {
         "installer": installer.name,
@@ -216,6 +232,8 @@ def calculate_job(payload: dict) -> dict:
         "gdim_total": float(gdim_total),
         "trip_fee_name": rules[trip_code].name if trip_code else "",
         "trip_fee_note": rules[trip_code].note if trip_code else "",
+        "custom_description": custom_description,
+        "custom_total": float(custom_total),
         "trip_fee_total": float(trip_fee_total),
         "actual_square_feet": float(actual_sqft),
         "minimum_square_feet": float(minimum_sqft),

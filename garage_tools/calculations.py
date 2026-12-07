@@ -201,7 +201,7 @@ def calculate_job(payload: dict) -> dict:
         minimum_adjustment = money(missing_sqft * minimum_rate)
         total += minimum_adjustment
 
-    gdim_miles = miles if install_sqft and miles >= gdim_start_miles else Decimal("0")
+    gdim_miles = miles - gdim_start_miles if install_sqft and miles > gdim_start_miles else Decimal("0")
     gdim_total = money(gdim_miles * gdim_rate)
     total += gdim_total
     trip_fee_total = rules[trip_code].price if trip_code else Decimal("0")

@@ -28,7 +28,7 @@ Red iron is selected per door independently of the named installer. The legacy �
 
 Mileage is one-way. A zero-mile trip is placed in the 0–100 tier instead of producing a zero-dollar invoice. Minimum square footage is applied to the job after all door areas are totaled.
 
-GDIM continues to use the existing **Admin → Mileage rules** settings: it starts at 205 miles by default and charges all one-way loaded miles at $6.00, once for jobs with an installation. John-Mark confirmed $6.00 as the current rate on September 29, 2026; the February 2025 sheet's $5.50 figure is superseded. Replacement-only and trip-only jobs omit the installation mileage and minimum-square-foot charges.
+GDIM pays only for one-way miles above the allowance, once per installation job. Defaults are 205 miles and $5.50 per excess mile. Existing Admin → Mileage rules remain in effect. At 208.4 miles the mileage payment is $18.70. Replacement-only and trip-only jobs omit the installation mileage and minimum-square-foot charges.
 
 The new pricing rules are seeded into a separate table on startup; existing rates and administrator edits are retained. Back up the SQLite volume before deployment.
 

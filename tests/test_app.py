@@ -448,3 +448,29 @@ def test_custom_work_permissions_and_payment(app, logged_in_client, monkeypatch)
     for amount in ("0", "-12", "1.005", "NaN", "1e8", ""):
         custom["amount"] = amount
         assert client.post("/api/calculate", json=job).status_code == 400
+
+
+def test_designated_standard_user_has_no_admin_access(app, logged_in_client, monkeypatch):
+    import json
+    from garage_tools.extensions import db
+    from garage_tools.models import User
+
+    with app.app_context():
+        user = User.query.filter_by(username="admin").one()
+        user.username = "operator"
+        user.role = "user"
+        installer = Installer.query.first().id
+        db.session.commit()
+    job = {"installer_id": installer, "miles": 0, "doors": [],
+           "custom_work": {"description": "Trim opening", "amount": "45.25"}}
+    client = logged_in_client
+    monkeypatch.setenv("CUSTOM_WORK_USERNAME", "operator")
+    assert client.get("/admin").status_code == 302
+    assert b'id="custom-amount"' in client.get("/").data
+    assert client.post("/api/calculate", json=job).get_json()["result"]["total"] == 45.25
+    assert b"$45.25" in client.post("/print-preview", data={"payload": json.dumps(job)}).data
+    for other in ("", "Operator", "someone-else"):
+        monkeypatch.setenv("CUSTOM_WORK_USERNAME", other)
+        assert b'id="custom-amount"' not in client.get("/").data
+        assert client.post("/api/calculate", json=job).status_code == 400
+        assert client.post("/print-preview", data={"payload": json.dumps(job)}).status_code == 302

@@ -17,7 +17,7 @@
     <label>Under-mileage limit<input name="band_1_limit" type="number" min="0.1" step="0.1" value="{{ mileage_settings.band_1_limit }}" required><span class="field-hint">Default: 100 miles</span></label>
     <label>Middle-band limit<input name="band_2_limit" type="number" min="0.1" step="0.1" value="{{ mileage_settings.band_2_limit }}" required><span class="field-hint">Default: 150 miles</span></label>
     <label>GDIM starts at<input name="gdim_start_miles" type="number" min="0.1" step="0.1" value="{{ mileage_settings.gdim_start_miles }}" required><span class="field-hint">Default: 205 miles</span></label>
-    <label>GDIM per loaded mile<input name="gdim_rate" type="number" min="0" step="0.01" value="{{ mileage_settings.gdim_rate }}" required><span class="field-hint">Default: $6.00</span></label>
+    <label>GDIM per loaded mile<input name="gdim_rate" type="number" min="0" step="0.01" value="{{ mileage_settings.gdim_rate }}" required><span class="field-hint">Default: $5.50 per mile above the threshold</span></label>
     <label class="check span-all"><input name="truck_routing_enabled" type="checkbox" {% if mileage_settings.truck_routing_enabled %}checked{% endif %}> Use large-truck restrictions for automatic mileage</label>
     <label>Truck height<input name="truck_height_feet" type="number" min="0.1" step="0.01" value="{{ mileage_settings.truck_height_feet or '' }}"><span class="field-hint">Feet; 13 ft 6 in = 13.5</span></label>
     <label>Truck width<input name="truck_width_feet" type="number" min="0.1" step="0.01" value="{{ mileage_settings.truck_width_feet or '' }}"><span class="field-hint">Feet; include load</span></label>

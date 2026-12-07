@@ -52,7 +52,7 @@ def seed_defaults(admin_username: str | None, admin_password: str | None) -> Non
             band_1_limit=Decimal("100.0"),
             band_2_limit=Decimal("150.0"),
             gdim_start_miles=Decimal("205.0"),
-            gdim_rate=Decimal("6.00"),
+            gdim_rate=Decimal("5.50"),
         ))
 
     if not Installer.query.first():

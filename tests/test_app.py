@@ -26,7 +26,7 @@ def test_verified_mileage_bands(app, logged_in_client):
         (149.9, 204.75, "100–150 miles"),
         (150.0, 236.25, "150–205 miles"),
         (204.9, 236.25, "150–205 miles"),
-        (205.0, 1466.25, "205+ miles · GDIM"),
+        (205.0, 236.25, "205+ miles · GDIM"),
     ]
     for miles, total, band in expected:
         response = logged_in_client.post("/api/calculate", json={
@@ -52,17 +52,17 @@ def test_mileage_rounds_to_tenth(app, logged_in_client):
     assert result["mileage_band"] == "Under 100 miles"
 
 
-def test_gdim_uses_all_loaded_miles(app, logged_in_client):
+def test_gdim_charges_only_excess_miles(app, logged_in_client):
     with app.app_context():
         installer_id = Installer.query.filter_by(name="Adam Martin").one().id
     response = logged_in_client.post("/api/calculate", json={
-        "installer_id": installer_id, "miles": 205,
+        "installer_id": installer_id, "miles": 208.4,
         "doors": [{"quantity": 1, "width": 9, "height": 7, "pricing_type": "Standard", "opener_quantity": 0, "flat_rate_ids": []}],
     })
     result = response.get_json()["result"]
-    assert result["gdim_miles"] == 205.0
-    assert result["gdim_rate"] == 6.0
-    assert result["gdim_total"] == 1230.0
+    assert result["gdim_miles"] == 3.4
+    assert result["gdim_rate"] == 5.5
+    assert result["gdim_total"] == 18.70
 
 
 def test_zero_miles_uses_local_rate(app, logged_in_client):
@@ -296,8 +296,8 @@ def test_red_iron_is_per_door_and_uses_current_gdim(app, logged_in_client):
     })
     result = response.get_json()["result"]
     assert [line["rate"] for line in result["lines"]] == [6.00, 3.75]
-    assert result["gdim_total"] == 1230.00  # One job charge at the existing $6 rate.
-    assert result["total"] == 2205.00
+    assert result["gdim_total"] == 0.00
+    assert result["total"] == 975.00
 
 
 def test_replacement_work_and_trip_only(app, logged_in_client):

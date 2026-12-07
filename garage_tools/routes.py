@@ -33,7 +33,7 @@ CATEGORY_LABELS = {
 
 def can_price_custom_work():
     designated = os.environ.get("CUSTOM_WORK_USERNAME", "").strip()
-    return bool(designated and current_user.is_admin and current_user.username == designated)
+    return bool(designated and current_user.is_active and current_user.username == designated)
 
 
 def admin_required(view):

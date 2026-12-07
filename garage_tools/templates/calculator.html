@@ -61,6 +61,16 @@
     </section>
 
     <section class="panel">
+      {% if allow_custom %}
+      <h2>Custom work or reimbursement</h2>
+      <p>Enter the agreed payment once per job. For custom work only, enter both fields and remove the door above. Keep prices out of the description shown to crews.</p>
+      <div class="form-grid">
+        <label class="span-2">Work description<input id="custom-description" maxlength="200" placeholder="Concrete trimming at opening"></label>
+        <label>Agreed payment ($)<input id="custom-amount" type="number" min="0.01" max="9999999.99" step="0.01" placeholder="0.00"></label>
+      </div>
+    </section>
+    <section class="panel">
+      {% endif %}
       <div class="section-heading"><span class="section-number">★</span><div><h2>Trip charge</h2><p>Dry runs and special service trips can be entered without a door line</p></div></div>
       <label>Trip type<select id="trip-fee-code"><option value="">None</option>{% for rule in pricing_rules if rule.basis == 'trip' %}<option value="{{ rule.code }}">{{ rule.name }} · ${{ '%.2f'|format(rule.price) }}</option>{% endfor %}</select></label>
       <p class="field-hint">A dry run applies only when job-site conditions prevent installation. Verify the door, color, track and parts first.</p>
@@ -87,6 +97,7 @@
       <div><dt>Total door area</dt><dd id="summary-sqft">—</dd></div>
       <div id="minimum-row" class="hidden"><dt>Minimum adjustment</dt><dd id="summary-minimum">—</dd></div>
       <div id="gdim-row" class="hidden"><dt>GDIM loaded mileage</dt><dd id="summary-gdim">—</dd></div>
+      {% if allow_custom %}<div id="custom-row" class="hidden"><dt>Custom work</dt><dd id="summary-custom"></dd></div>{% endif %}
       <div id="trip-row" class="hidden"><dt id="summary-trip-name">Trip fee</dt><dd id="summary-trip">—</dd></div>
     </dl>
     <div id="line-summary" class="line-summary"></div>
@@ -104,4 +115,4 @@
 
 <script id="calculator-data" type="application/json">{{ calculator_data|tojson }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='calculator.js', v='20260929-repair-size') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='calculator.js', v='20261207-custom') }}"></script>{% endblock %}

@@ -122,6 +122,6 @@ pytest -q
 
 ## Custom installer payments
 
-Set CUSTOM_WORK_USERNAME in the Portainer stack environment to the exact login of the designated administrator and redeploy. Leave it blank to disable custom payments. Other administrators cannot enter payments. Use a unique individual account.
+Set CUSTOM_WORK_USERNAME in the Portainer stack environment to the exact login of the designated user and redeploy. A standard account is sufficient. This setting grants no admin access. Leave it blank to disable custom payments. Other administrators cannot enter payments. Use a unique individual account.
 
 Enter one description and agreed payment per job. For a standalone reimbursement, fill both fields and remove the last door. The description prints on both copies, so keep dollar amounts out of it. The amount appears only on the internal copy. Existing trip and mileage rules remain in effect.
